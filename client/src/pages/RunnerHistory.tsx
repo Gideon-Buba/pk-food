@@ -96,7 +96,7 @@ export default function RunnerHistory() {
                           <MapPin size={11} />
                           Floor {order.floor} · Wing {order.officeNumber}
                           <span style={{ color: 'var(--gray-300)' }}>·</span>
-                          <span>Delivered at {deliveredAt(order.updatedAt)}</span>
+                          <span>Delivered at {deliveredAt(order.deliveredAt ?? order.updatedAt)}</span>
                         </div>
                       </div>
                       <span style={{ fontWeight: 800, color: 'var(--primary)', fontSize: 14, flexShrink: 0 }}>

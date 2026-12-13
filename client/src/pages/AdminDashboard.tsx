@@ -229,12 +229,42 @@ export default function AdminDashboard() {
 
   const handleLogout = () => { clearToken(); navigate('/login'); };
 
+  const mergeOrder = (updated: Order) => {
+    setOrders(prev => prev.map(o => o.id === updated.id ? { ...o, ...updated, items: o.items, user: o.user } : o));
+  };
+
   const updateStatus = async (orderId: string, status: OrderStatus) => {
+    const order = orders.find(o => o.id === orderId);
+    if (status === 'CANCELLED' && order?.paid &&
+      !confirm(`Order ${order.reference} is paid. Cancelling it will refund the customer in full through Flutterwave. Continue?`)) {
+      return;
+    }
     try {
-      await api.patch(`/orders/${orderId}/status`, { status });
-      setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status } : o));
-      toast.success('Order status updated');
-    } catch { toast.error('Failed to update status'); }
+      const { data } = await api.patch<ApiResponse<Order>>(`/orders/${orderId}/status`, { status });
+      mergeOrder(data.data);
+      if (data.data.refundStatus === 'FAILED') {
+        toast.error(`Order cancelled, but the refund failed: ${data.data.refundNote ?? 'unknown error'}`);
+      } else if (data.data.refundStatus === 'REFUNDED') {
+        toast.success('Order cancelled and refunded');
+      } else {
+        toast.success('Order status updated');
+      }
+    } catch (err: unknown) {
+      const e = err as { response?: { data?: { message?: string } } };
+      toast.error(e.response?.data?.message ?? 'Failed to update status');
+    }
+  };
+
+  const retryRefund = async (orderId: string) => {
+    try {
+      const { data } = await api.post<ApiResponse<Order>>(`/orders/${orderId}/refund`);
+      mergeOrder(data.data);
+      if (data.data.refundStatus === 'REFUNDED') toast.success('Refund sent');
+      else toast.error(`Refund failed: ${data.data.refundNote ?? 'unknown error'}`);
+    } catch (err: unknown) {
+      const e = err as { response?: { data?: { message?: string } } };
+      toast.error(e.response?.data?.message ?? 'Refund failed');
+    }
   };
 
   const handleCreateVendor = async (e: React.FormEvent) => {
@@ -917,6 +947,7 @@ export default function AdminDashboard() {
                     statusBadgeClass={statusBadgeClass}
                     onClose={closeOrderDetail}
                     onUpdateStatus={updateStatus}
+                    onRetryRefund={retryRefund}
                   />
                 )}
               </div>

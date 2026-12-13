@@ -78,6 +78,8 @@ export interface OrderItem {
 
 export type PaymentMethod = 'FLUTTERWAVE' | 'BANK_TRANSFER';
 
+export type RefundStatus = 'NONE' | 'PENDING' | 'PROCESSING' | 'REFUNDED' | 'FAILED';
+
 export interface Order {
   id: string;
   reference: string;
@@ -102,6 +104,11 @@ export interface Order {
   paymentRef?: string;
   transferReference?: string | null;
   paid: boolean;
+  paidAt?: string | null;
+  deliveredAt?: string | null;
+  cancelledAt?: string | null;
+  refundStatus?: RefundStatus;
+  refundNote?: string | null;
   createdAt: string;
   updatedAt: string;
 }

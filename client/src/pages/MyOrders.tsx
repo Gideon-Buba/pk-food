@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, RefreshCw, Package, Clock, ChefHat, CheckCircle, Truck, XCircle } from 'lucide-react';
+import { ChevronLeft, RefreshCw, Package, Clock, ChefHat, CheckCircle, Truck, XCircle, CreditCard } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '../api/client';
-import type { ApiResponse, Order, OrderStatus } from '../types';
+import type { ApiResponse, Order, OrderItem, OrderStatus, RefundStatus } from '../types';
 
 const STATUS_META: Record<OrderStatus, { label: string; color: string; bg: string; icon: React.ReactNode; step: number }> = {
   PENDING:    { label: 'Pending',     color: 'var(--gray-500)',   bg: 'var(--gray-100)',      icon: <Clock size={14} />,        step: 0 },
@@ -14,6 +14,16 @@ const STATUS_META: Record<OrderStatus, { label: string; color: string; bg: strin
   DELIVERED:  { label: 'Delivered',   color: 'var(--primary)',    bg: 'var(--primary-light)',  icon: <CheckCircle size={14} />,  step: 5 },
   CANCELLED:  { label: 'Cancelled',   color: 'var(--error)',      bg: 'var(--error-light)',    icon: <XCircle size={14} />,      step: -1 },
 };
+
+const REFUND_META: Partial<Record<RefundStatus, { label: string; className: string }>> = {
+  PENDING:    { label: 'Refund pending',    className: 'badge-gray' },
+  PROCESSING: { label: 'Refund processing', className: 'badge-gray' },
+  REFUNDED:   { label: 'Refunded',          className: 'badge-green' },
+  FAILED:     { label: 'Refund delayed — admin notified', className: 'badge-red' },
+};
+
+const lineTotal = (i: OrderItem): number =>
+  (Number(i.unitPrice) + i.sides.reduce((s, side) => s + Number(side.price), 0)) * i.quantity;
 
 const STEPS: OrderStatus[] = ['PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'IN_TRANSIT', 'DELIVERED'];
 
@@ -113,11 +123,26 @@ export default function MyOrders() {
 
 function OrderCard({ order, expanded, onToggle, onCancelled }: { order: Order; expanded: boolean; onToggle: () => void; onCancelled: (id: string) => void }) {
   const [cancelling, setCancelling] = useState(false);
+  const [paying, setPaying] = useState(false);
   const meta = STATUS_META[order.status];
-  const total = Number(order.deliveryFee) + Number(order.packagingFee ?? 0) + order.items.reduce((s, i) => s + Number(i.unitPrice) * i.quantity, 0);
+  const refund = order.refundStatus ? REFUND_META[order.refundStatus] : undefined;
+  const total = Number(order.deliveryFee) + Number(order.packagingFee ?? 0) + order.items.reduce((s, i) => s + lineTotal(i), 0);
   const packCount = order.items.reduce((s, i) => s + (i.requiresPackaging ? i.quantity : 0), 0);
   const isActive = order.status !== 'DELIVERED' && order.status !== 'CANCELLED';
   const canCancel = order.status === 'PENDING' && !order.paid;
+
+  const handlePay = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setPaying(true);
+    try {
+      const { data } = await api.post<ApiResponse<{ link: string }>>('/payments/initialize', { orderId: order.id });
+      window.location.href = data.data.link;
+    } catch (err: unknown) {
+      const e2 = err as { response?: { data?: { message?: string } } };
+      toast.error(e2.response?.data?.message ?? 'Could not start payment');
+      setPaying(false);
+    }
+  };
 
   const handleCancel = async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -153,7 +178,8 @@ function OrderCard({ order, expanded, onToggle, onCancelled }: { order: Order; e
               >
                 {meta.icon}{meta.label}
               </span>
-              {order.paid && <span className="badge badge-green" style={{ fontSize: 11 }}>Paid</span>}
+              {order.paid && !refund && <span className="badge badge-green" style={{ fontSize: 11 }}>Paid</span>}
+              {refund && <span className={`badge ${refund.className}`} style={{ fontSize: 11 }}>{refund.label}</span>}
             </div>
             <p style={{ fontSize: 13, color: 'var(--gray-600)', marginBottom: 2 }}>
               {order.items.map(i => `${i.menuItem.name} ×${i.quantity}`).join(', ')}
@@ -220,8 +246,8 @@ function OrderCard({ order, expanded, onToggle, onCancelled }: { order: Order; e
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {order.items.map(item => (
               <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
-                <span style={{ color: 'var(--gray-600)' }}>{item.menuItem.name} <span style={{ color: 'var(--gray-400)' }}>×{item.quantity}</span></span>
-                <span style={{ fontWeight: 600 }}>₦{(Number(item.unitPrice) * item.quantity).toLocaleString()}</span>
+                <span style={{ color: 'var(--gray-600)' }}>{item.menuItem.name}{item.sides.length > 0 && ` + ${item.sides.map(sd => sd.name).join(', ')}`} <span style={{ color: 'var(--gray-400)' }}>×{item.quantity}</span></span>
+                <span style={{ fontWeight: 600 }}>₦{lineTotal(item).toLocaleString()}</span>
               </div>
             ))}
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--gray-500)', paddingTop: 6, borderTop: '1px solid var(--gray-100)' }}>
@@ -248,9 +274,20 @@ function OrderCard({ order, expanded, onToggle, onCancelled }: { order: Order; e
             )}
             {canCancel && (
               <button
+                onClick={handlePay}
+                disabled={paying}
+                className="btn btn-primary btn-sm"
+                style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 5 }}
+              >
+                {paying ? <span className="spinner" style={{ width: 11, height: 11 }} /> : <CreditCard size={13} />}
+                Pay now
+              </button>
+            )}
+            {canCancel && (
+              <button
                 onClick={handleCancel}
                 disabled={cancelling}
-                style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 600, color: 'var(--error)', background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, opacity: cancelling ? 0.6 : 1 }}
+                style={{ marginLeft: 12, fontSize: 12, fontWeight: 600, color: 'var(--error)', background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, opacity: cancelling ? 0.6 : 1 }}
               >
                 {cancelling ? <span className="spinner" style={{ width: 11, height: 11 }} /> : <XCircle size={13} />}
                 Cancel order

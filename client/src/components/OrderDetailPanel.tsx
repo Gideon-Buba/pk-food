@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   X, Copy, Clock, User as UserIcon, MapPin, Phone, CreditCard,
   ShoppingBag, Package, Hash, Receipt,
@@ -14,7 +14,15 @@ interface OrderDetailPanelProps {
   statusBadgeClass: (s: OrderStatus) => string;
   onClose: () => void;
   onUpdateStatus: (orderId: string, status: OrderStatus) => void;
+  onRetryRefund: (orderId: string) => Promise<void>;
 }
+
+const REFUND_LABEL: Record<string, { text: string; badge: string }> = {
+  PENDING:    { text: 'Owed to customer', badge: 'badge-orange' },
+  PROCESSING: { text: 'Processing',       badge: 'badge-gray' },
+  REFUNDED:   { text: 'Refunded',         badge: 'badge-green' },
+  FAILED:     { text: 'Failed',           badge: 'badge-red' },
+};
 
 const naira = (n: number): string => `₦${n.toLocaleString()}`;
 
@@ -82,7 +90,7 @@ function Row({ label, children, mono, copyValue }: { label: string; children: Re
 }
 
 export default function OrderDetailPanel({
-  order, allOrders, nextStatuses, statusBadgeClass, onClose, onUpdateStatus,
+  order, allOrders, nextStatuses, statusBadgeClass, onClose, onUpdateStatus, onRetryRefund,
 }: OrderDetailPanelProps) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -279,6 +287,18 @@ export default function OrderDetailPanel({
           <Row label="Status">
             <span className={`badge ${order.paid ? 'badge-green' : 'badge-gray'}`}>{order.paid ? 'Paid' : 'Unpaid'}</span>
           </Row>
+          {order.paidAt && <Row label="Paid at">{formatDateTime(order.paidAt)}</Row>}
+          {order.refundStatus && order.refundStatus !== 'NONE' && (
+            <Row label="Refund">
+              <span className={`badge ${REFUND_LABEL[order.refundStatus]?.badge ?? 'badge-gray'}`}>
+                {REFUND_LABEL[order.refundStatus]?.text ?? order.refundStatus}
+              </span>
+            </Row>
+          )}
+          {order.refundNote && <Row label="Refund note">{order.refundNote}</Row>}
+          {(order.refundStatus === 'FAILED' || order.refundStatus === 'PENDING') && (
+            <RetryRefundButton onRetry={() => onRetryRefund(order.id)} />
+          )}
           {order.paymentRef && <Row label="Payment ref" mono copyValue={order.paymentRef}>{order.paymentRef}</Row>}
           {order.transferReference && <Row label="Transfer note" mono copyValue={order.transferReference}>{order.transferReference}</Row>}
         </Section>
@@ -289,5 +309,21 @@ export default function OrderDetailPanel({
         </Section>
       </aside>
     </div>
+  );
+}
+
+function RetryRefundButton({ onRetry }: { onRetry: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button"
+      className="btn btn-secondary btn-sm"
+      disabled={busy}
+      style={{ marginTop: 8 }}
+      onClick={() => { setBusy(true); void onRetry().finally(() => setBusy(false)); }}
+    >
+      {busy ? <span className="spinner spinner-dark" /> : null}
+      Retry refund
+    </button>
   );
 }

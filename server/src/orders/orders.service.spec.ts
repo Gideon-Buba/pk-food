@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
@@ -8,7 +9,7 @@ import { ItemStatus, OrderStatus, Role } from '@prisma/client';
 import { OrdersService } from './orders.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ConfigService } from '../config/config.service';
-import { NotificationsService } from '../notifications/notifications.service';
+import { FlutterwaveService } from '../payments/flutterwave.service';
 import { SettingsService } from '../settings/settings.service';
 
 // Build lightweight mock objects that match what the service code reads
@@ -58,6 +59,7 @@ function mockUser(overrides: Record<string, unknown> = {}) {
 
 describe('OrdersService', () => {
   let service: OrdersService;
+  const flutterwave = { refund: jest.fn().mockResolvedValue(undefined) };
   let prisma: {
     $transaction: jest.Mock;
     order: Record<string, jest.Mock>;
@@ -79,13 +81,15 @@ describe('OrdersService', () => {
         findMany: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
-        updateMany: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findUniqueOrThrow: jest.fn(),
       },
       orderItem: { findMany: jest.fn() },
       menuItem: {
         findMany: jest.fn(),
         findUnique: jest.fn(),
         update: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       menuItemSide: { findMany: jest.fn().mockResolvedValue([]) },
     };
@@ -98,7 +102,7 @@ describe('OrdersService', () => {
         OrdersService,
         { provide: PrismaService, useValue: prisma },
         { provide: ConfigService, useValue: mockConfig },
-        { provide: NotificationsService, useValue: { notifyNewOrder: jest.fn().mockResolvedValue(undefined) } },
+        { provide: FlutterwaveService, useValue: flutterwave },
         { provide: SettingsService, useValue: mockSettings },
       ],
     }).compile();
@@ -143,23 +147,27 @@ describe('OrdersService', () => {
       prisma.menuItem.findMany.mockResolvedValue([
         mockMenuItem({ onlineStock: 1 }), // only 1 in stock, ordering 2
       ]);
+      // The guarded decrement (onlineStock >= 2) matches no row.
+      prisma.menuItem.updateMany.mockResolvedValueOnce({ count: 0 });
+      prisma.menuItem.findUnique.mockResolvedValue({ name: 'Jollof Rice' });
 
       await expect(
         service.createOrder(actor as never, { ...dto }),
       ).rejects.toThrow(BadRequestException);
+      expect(prisma.order.create).not.toHaveBeenCalled();
     });
 
     it('decrements stock and creates the order', async () => {
       const item = mockMenuItem({ onlineStock: 5 });
       prisma.menuItem.findMany.mockResolvedValue([item]);
-      prisma.menuItem.update.mockResolvedValue(undefined);
       prisma.order.create.mockResolvedValue(mockOrder());
 
       await service.createOrder(actor as never, dto);
 
-      expect(prisma.menuItem.update).toHaveBeenCalledWith({
-        where: { id: 'item-1' },
-        data: { onlineStock: 3, status: ItemStatus.AVAILABLE },
+      // Atomic: the stock check is part of the UPDATE, not a read-then-write.
+      expect(prisma.menuItem.updateMany).toHaveBeenCalledWith({
+        where: { id: 'item-1', status: ItemStatus.AVAILABLE, onlineStock: { gte: 2 } },
+        data: { onlineStock: { decrement: 2 } },
       });
       expect(prisma.order.create).toHaveBeenCalled();
       const createArg = prisma.order.create.mock.calls[0][0] as { data: { reference: string } };
@@ -188,17 +196,31 @@ describe('OrdersService', () => {
       expect(line).toMatchObject({ unitPrice: 1275, originalUnitPrice: 1500, discountPercent: 15 }); // 1500 - 15%
     });
 
-    it('sets status to OUT_OF_STOCK when last unit is taken', async () => {
-      const item = mockMenuItem({ onlineStock: 2 });
-      prisma.menuItem.findMany.mockResolvedValue([item]);
-      prisma.menuItem.update.mockResolvedValue(undefined);
+    it('flips items with no stock left to OUT_OF_STOCK', async () => {
+      prisma.menuItem.findMany.mockResolvedValue([mockMenuItem({ onlineStock: 2 })]);
       prisma.order.create.mockResolvedValue(mockOrder());
 
       await service.createOrder(actor as never, dto); // ordering 2, stock is 2
 
-      expect(prisma.menuItem.update).toHaveBeenCalledWith(
-        expect.objectContaining({ data: expect.objectContaining({ status: ItemStatus.OUT_OF_STOCK }) }),
-      );
+      expect(prisma.menuItem.updateMany).toHaveBeenCalledWith({
+        where: { id: 'item-1', onlineStock: { lte: 0 }, status: ItemStatus.AVAILABLE },
+        data: { status: ItemStatus.OUT_OF_STOCK },
+      });
+    });
+
+    it('reserves the combined quantity when the same dish appears on two lines', async () => {
+      prisma.menuItem.findMany.mockResolvedValue([mockMenuItem()]);
+      prisma.order.create.mockResolvedValue(mockOrder());
+
+      await service.createOrder(actor as never, {
+        ...dto,
+        items: [{ menuItemId: 'item-1', quantity: 2 }, { menuItemId: 'item-1', quantity: 3 }],
+      });
+
+      expect(prisma.menuItem.updateMany).toHaveBeenCalledWith({
+        where: { id: 'item-1', status: ItemStatus.AVAILABLE, onlineStock: { gte: 5 } },
+        data: { onlineStock: { decrement: 5 } },
+      });
     });
   });
 
@@ -235,23 +257,84 @@ describe('OrdersService', () => {
 
     it('allows RUNNER to set IN_TRANSIT → DELIVERED', async () => {
       prisma.order.findUnique.mockResolvedValue(mockOrder({ status: OrderStatus.IN_TRANSIT }));
-      prisma.order.update.mockResolvedValue(mockOrder({ status: OrderStatus.DELIVERED }));
+      prisma.order.findUniqueOrThrow.mockResolvedValue(mockOrder({ status: OrderStatus.DELIVERED }));
 
       await service.updateStatus('order-1', { status: OrderStatus.DELIVERED }, Role.RUNNER);
 
-      expect(prisma.order.update).toHaveBeenCalledWith({
-        where: { id: 'order-1' },
-        data: { status: OrderStatus.DELIVERED },
+      expect(prisma.order.updateMany).toHaveBeenCalledWith({
+        where: { id: 'order-1', status: OrderStatus.IN_TRANSIT },
+        data: { status: OrderStatus.DELIVERED, deliveredAt: expect.any(Date) },
       });
+    });
+
+    it('rejects a transition someone else already applied', async () => {
+      prisma.order.findUnique.mockResolvedValue(mockOrder({ status: OrderStatus.IN_TRANSIT }));
+      prisma.order.updateMany.mockResolvedValueOnce({ count: 0 });
+
+      await expect(
+        service.updateStatus('order-1', { status: OrderStatus.DELIVERED }, Role.RUNNER),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('returns stock when an admin cancels an unpaid order', async () => {
+      prisma.order.findUnique.mockResolvedValue(mockOrder({ status: OrderStatus.CONFIRMED }));
+      prisma.orderItem.findMany.mockResolvedValue([{ menuItemId: 'item-1', quantity: 3 }]);
+      prisma.order.findUniqueOrThrow.mockResolvedValue(mockOrder({ status: OrderStatus.CANCELLED }));
+
+      await service.updateStatus('order-1', { status: OrderStatus.CANCELLED }, Role.ADMIN);
+
+      expect(prisma.menuItem.updateMany).toHaveBeenCalledWith({
+        where: { id: 'item-1' },
+        data: { onlineStock: { increment: 3 } },
+      });
+      expect(flutterwave.refund).not.toHaveBeenCalled();
+    });
+
+    it('returns stock and refunds when an admin cancels a paid order', async () => {
+      const paid = mockOrder({ status: OrderStatus.PREPARING, paid: true, paymentTransactionId: '987' });
+      prisma.order.findUnique
+        .mockResolvedValueOnce(paid)
+        .mockResolvedValueOnce({ ...paid, status: OrderStatus.CANCELLED, refundStatus: 'PENDING' });
+      prisma.orderItem.findMany.mockResolvedValue([{ menuItemId: 'item-1', quantity: 1 }]);
+      prisma.order.findUniqueOrThrow.mockResolvedValue({ ...paid, status: OrderStatus.CANCELLED });
+      prisma.order.update.mockResolvedValue({ ...paid, status: OrderStatus.CANCELLED, refundStatus: 'REFUNDED' });
+
+      const result = await service.updateStatus('order-1', { status: OrderStatus.CANCELLED }, Role.ADMIN);
+
+      expect(prisma.order.updateMany).toHaveBeenCalledWith({
+        where: { id: 'order-1', status: OrderStatus.PREPARING },
+        data: { status: OrderStatus.CANCELLED, cancelledAt: expect.any(Date), refundStatus: 'PENDING' },
+      });
+      expect(prisma.menuItem.updateMany).toHaveBeenCalledWith({
+        where: { id: 'item-1' },
+        data: { onlineStock: { increment: 1 } },
+      });
+      expect(flutterwave.refund).toHaveBeenCalledWith('987');
+      expect(result.refundStatus).toBe('REFUNDED');
+    });
+
+    it('records a failed refund instead of throwing', async () => {
+      const cancelled = mockOrder({ status: OrderStatus.CANCELLED, paid: true, paymentTransactionId: '987', refundStatus: 'FAILED' });
+      prisma.order.findUnique.mockResolvedValue(cancelled);
+      flutterwave.refund.mockRejectedValueOnce(new Error('Insufficient balance'));
+      prisma.order.update.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({ ...cancelled, ...data }));
+
+      const result = await service.refundOrder('order-1');
+
+      expect(result.refundStatus).toBe('FAILED');
+      expect(result.refundNote).toBe('Insufficient balance');
     });
 
     it('allows ADMIN to advance through valid transitions', async () => {
       prisma.order.findUnique.mockResolvedValue(mockOrder({ status: OrderStatus.CONFIRMED }));
-      prisma.order.update.mockResolvedValue(mockOrder({ status: OrderStatus.PREPARING }));
+      prisma.order.findUniqueOrThrow.mockResolvedValue(mockOrder({ status: OrderStatus.PREPARING }));
 
       await service.updateStatus('order-1', { status: OrderStatus.PREPARING }, Role.ADMIN);
 
-      expect(prisma.order.update).toHaveBeenCalled();
+      expect(prisma.order.updateMany).toHaveBeenCalledWith({
+        where: { id: 'order-1', status: OrderStatus.CONFIRMED },
+        data: { status: OrderStatus.PREPARING },
+      });
     });
   });
 
@@ -285,21 +368,30 @@ describe('OrdersService', () => {
         mockOrder({ items: [{ menuItemId: 'item-1', quantity: 3 }] }),
       );
       prisma.orderItem.findMany.mockResolvedValue([{ menuItemId: 'item-1', quantity: 3 }]);
-      prisma.menuItem.findUnique.mockResolvedValue(mockMenuItem({ onlineStock: 2 }));
-      prisma.menuItem.update.mockResolvedValue(undefined);
-      prisma.order.update.mockResolvedValue(mockOrder({ status: OrderStatus.CANCELLED }));
+      prisma.order.findUniqueOrThrow.mockResolvedValue(mockOrder({ status: OrderStatus.CANCELLED }));
 
       await service.cancelOrder('order-1', 'user-1');
 
-      // Stock should be restored: 2 (current) + 3 (returned) = 5
-      expect(prisma.menuItem.update).toHaveBeenCalledWith({
+      expect(prisma.order.updateMany).toHaveBeenCalledWith({
+        where: { id: 'order-1', status: OrderStatus.PENDING, paid: false },
+        data: { status: OrderStatus.CANCELLED, cancelledAt: expect.any(Date) },
+      });
+      expect(prisma.menuItem.updateMany).toHaveBeenCalledWith({
         where: { id: 'item-1' },
-        data: { onlineStock: 5, status: ItemStatus.AVAILABLE },
+        data: { onlineStock: { increment: 3 } },
       });
-      expect(prisma.order.update).toHaveBeenCalledWith({
-        where: { id: 'order-1' },
-        data: { status: OrderStatus.CANCELLED },
+      expect(prisma.menuItem.updateMany).toHaveBeenCalledWith({
+        where: { id: 'item-1', status: ItemStatus.OUT_OF_STOCK, onlineStock: { gt: 0 } },
+        data: { status: ItemStatus.AVAILABLE },
       });
+    });
+
+    it('does not return stock if the order was paid in the meantime', async () => {
+      prisma.order.findUnique.mockResolvedValue(mockOrder());
+      prisma.order.updateMany.mockResolvedValueOnce({ count: 0 });
+
+      await expect(service.cancelOrder('order-1', 'user-1')).rejects.toThrow(ConflictException);
+      expect(prisma.menuItem.updateMany).not.toHaveBeenCalled();
     });
   });
 

@@ -16,6 +16,10 @@ export class ConfigService {
     return process.env['NODE_ENV'] !== 'production';
   }
 
+  get isTest(): boolean {
+    return process.env['NODE_ENV'] === 'test';
+  }
+
   get databaseUrl(): string {
     return this.require('DATABASE_URL');
   }
@@ -54,6 +58,12 @@ export class ConfigService {
 
   get deliveryFee(): number {
     return parseInt(this.optional('DELIVERY_FEE', '300'), 10);
+  }
+
+  // Unpaid orders older than this are checked with Flutterwave and cancelled if
+  // no payment landed, so their stock goes back on the menu.
+  get pendingOrderTtlMinutes(): number {
+    return parseInt(this.optional('PENDING_ORDER_TTL_MINUTES', '30'), 10);
   }
 
   get packagingFee(): number {
