@@ -206,8 +206,24 @@ export class OrdersService {
     }
   }
 
-  /** Put an order's stock back. Call only when the order's reservation is being released. */
-  async restoreStock(orderId: string, tx: Prisma.TransactionClient): Promise<void> {
+  /**
+   * Put an order's stock back. Call only when the order's reservation is being released.
+   *
+   * Only orders placed today (Lagos time) give stock back. Admins reset stock
+   * counts day to day, so a reservation from an earlier day no longer exists in
+   * today's numbers — returning it would put food on the menu that isn't there.
+   * Returns whether stock was returned.
+   */
+  async restoreStock(orderId: string, tx: Prisma.TransactionClient, now = new Date()): Promise<boolean> {
+    const { createdAt, reference } = await tx.order.findUniqueOrThrow({
+      where: { id: orderId },
+      select: { createdAt: true, reference: true },
+    });
+    if (createdAt < startOfStoreDay(now)) {
+      this.logger.log(`Order ${reference} is from an earlier day — leaving today's stock as is`);
+      return false;
+    }
+
     const items = await tx.orderItem.findMany({ where: { orderId } });
     for (const line of mergeLines(items)) {
       await tx.menuItem.updateMany({
@@ -220,6 +236,7 @@ export class OrdersService {
         data: { status: ItemStatus.AVAILABLE },
       });
     }
+    return true;
   }
 
   async findAll(user: User): Promise<OrderWithRelations[]> {

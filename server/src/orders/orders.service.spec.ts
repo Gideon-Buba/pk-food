@@ -276,6 +276,16 @@ describe('OrdersService', () => {
       ).rejects.toThrow(ConflictException);
     });
 
+    it("does not return stock when an admin cancels an order from an earlier day", async () => {
+      const old = mockOrder({ status: OrderStatus.CONFIRMED, createdAt: new Date('2026-09-24T12:00:00Z') });
+      prisma.order.findUnique.mockResolvedValue(old);
+      prisma.order.findUniqueOrThrow.mockResolvedValue({ ...old, status: OrderStatus.CANCELLED });
+
+      await service.updateStatus('order-1', { status: OrderStatus.CANCELLED }, Role.ADMIN);
+
+      expect(prisma.menuItem.updateMany).not.toHaveBeenCalled();
+    });
+
     it('returns stock when an admin cancels an unpaid order', async () => {
       prisma.order.findUnique.mockResolvedValue(mockOrder({ status: OrderStatus.CONFIRMED }));
       prisma.orderItem.findMany.mockResolvedValue([{ menuItemId: 'item-1', quantity: 3 }]);
@@ -384,6 +394,32 @@ describe('OrdersService', () => {
         where: { id: 'item-1', status: ItemStatus.OUT_OF_STOCK, onlineStock: { gt: 0 } },
         data: { status: ItemStatus.AVAILABLE },
       });
+    });
+
+    it("cancels an order from an earlier day without touching today's stock", async () => {
+      const lastWeek = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+      prisma.order.findUnique.mockResolvedValue(mockOrder({ createdAt: lastWeek }));
+      prisma.order.findUniqueOrThrow.mockResolvedValue(mockOrder({ createdAt: lastWeek, status: OrderStatus.CANCELLED }));
+      prisma.orderItem.findMany.mockResolvedValue([{ menuItemId: 'item-1', quantity: 3 }]);
+
+      await service.cancelOrder('order-1', 'user-1');
+
+      expect(prisma.order.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ status: OrderStatus.CANCELLED }) }),
+      );
+      expect(prisma.menuItem.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('restoreStock uses the Lagos day, not the server clock', async () => {
+      // 23:30 UTC on the 12th is 00:30 on the 13th in Lagos — a new store day.
+      const now = new Date('2026-12-12T23:30:00Z');
+      prisma.orderItem.findMany.mockResolvedValue([{ menuItemId: 'item-1', quantity: 1 }]);
+
+      prisma.order.findUniqueOrThrow.mockResolvedValueOnce({ createdAt: new Date('2026-12-12T22:59:00Z'), reference: 'A' }); // 23:59 Lagos, 12th
+      await expect(service.restoreStock('order-1', prisma as never, now)).resolves.toBe(false);
+
+      prisma.order.findUniqueOrThrow.mockResolvedValueOnce({ createdAt: new Date('2026-12-12T23:01:00Z'), reference: 'B' }); // 00:01 Lagos, 13th
+      await expect(service.restoreStock('order-1', prisma as never, now)).resolves.toBe(true);
     });
 
     it('does not return stock if the order was paid in the meantime', async () => {

@@ -179,7 +179,7 @@ export class PaymentsService {
         }
         if (await this.ordersService.cancelUnpaid(order.id)) {
           cancelled++;
-          this.logger.log(`Expired unpaid order ${order.reference} and returned its stock`);
+          this.logger.log(`Expired unpaid order ${order.reference}`);
         }
       } catch (err) {
         // Flutterwave unreachable etc. — leave it for the next run.
