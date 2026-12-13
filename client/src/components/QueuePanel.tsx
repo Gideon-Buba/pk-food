@@ -86,7 +86,7 @@ export default function QueuePanel() {
       if (status === 'DELIVERED') {
         const done = orders.find(o => o.id === orderId);
         setOrders(prev => prev.filter(o => o.id !== orderId));
-        if (done) setHistory(prev => [{ ...done, status: 'DELIVERED', updatedAt: new Date().toISOString() }, ...prev]);
+        if (done) { const now = new Date().toISOString(); setHistory(prev => [{ ...done, status: 'DELIVERED', updatedAt: now, deliveredAt: now }, ...prev]); }
         toast.success('Marked as delivered');
       } else {
         setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status } : o));
@@ -372,7 +372,7 @@ function HistoryCard({ order }: { order: Order }) {
             <MapPin size={11} />
             Floor {order.floor}{order.officeNumber ? ` · Wing ${order.officeNumber}` : ''}
             <span style={{ color: 'var(--gray-300)' }}>·</span>
-            <span>Delivered at {new Date(order.updatedAt).toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit' })}</span>
+            <span>Delivered at {new Date(order.deliveredAt ?? order.updatedAt).toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit' })}</span>
           </div>
         </div>
         <span style={{ fontWeight: 800, color: 'var(--primary)', fontSize: 14, flexShrink: 0 }}>
@@ -490,8 +490,10 @@ function OrderCard({ order, action, onAction, loading, highlight }: OrderCardPro
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <span style={{ fontSize: 12, color: 'var(--gray-400)' }}>
-          + ₦{Number(order.deliveryFee).toLocaleString()} delivery
-          {packCount(order) > 0 && ` · ${packCount(order)} pack${packCount(order) > 1 ? 's' : ''}`}
+          {[
+            Number(order.deliveryFee) > 0 && `+ ₦${Number(order.deliveryFee).toLocaleString()} delivery`,
+            packCount(order) > 0 && `${packCount(order)} pack${packCount(order) > 1 ? 's' : ''}`,
+          ].filter(Boolean).join(' · ')}
         </span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span className={`badge ${order.paid ? 'badge-green' : 'badge-yellow'}`}>

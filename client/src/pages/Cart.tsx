@@ -5,17 +5,19 @@ import { api } from '../api/client';
 import { lineSavings, lineTotal, useCartStore } from '../store/cart';
 import type { AppSettings, ApiResponse } from '../types';
 
-const DELIVERY_FEE = Number(import.meta.env.VITE_DELIVERY_FEE ?? 300);
+// Shown until /settings loads; the server always charges the live admin setting.
+const FALLBACK_DELIVERY_FEE = Number(import.meta.env.VITE_DELIVERY_FEE ?? 300);
 const FALLBACK_PACKAGING_FEE = Number(import.meta.env.VITE_PACKAGING_FEE ?? 50);
 
 export default function Cart() {
   const navigate = useNavigate();
   const { items, updateQuantity, removeItem, clearCart, itemsTotal } = useCartStore();
   const [packagingFeePerUnit, setPackagingFeePerUnit] = useState(FALLBACK_PACKAGING_FEE);
+  const [deliveryFee, setDeliveryFee] = useState(FALLBACK_DELIVERY_FEE);
 
   useEffect(() => {
     api.get<ApiResponse<AppSettings>>('/settings')
-      .then(({ data }) => setPackagingFeePerUnit(data.data.packagingFee))
+      .then(({ data }) => { setPackagingFeePerUnit(data.data.packagingFee); setDeliveryFee(data.data.deliveryFeeCharged); })
       .catch(() => undefined);
   }, []);
 
@@ -46,7 +48,7 @@ export default function Cart() {
   const savings = items.reduce((s, ci) => s + lineSavings(ci), 0);
   const packagingUnits = items.reduce((s, ci) => s + (ci.menuItem.requiresPackaging ? ci.quantity : 0), 0);
   const packagingFee = packagingUnits * packagingFeePerUnit;
-  const total = subtotal + DELIVERY_FEE + packagingFee;
+  const total = subtotal + deliveryFee + packagingFee;
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--gray-50)' }}>
@@ -118,10 +120,12 @@ export default function Cart() {
                   <span>₦{savings.toLocaleString()}</span>
                 </div>
               )}
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: 'var(--gray-600)' }}>
-                <span>Delivery fee</span>
-                <span>₦{DELIVERY_FEE.toLocaleString()}</span>
-              </div>
+              {deliveryFee > 0 && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: 'var(--gray-600)' }}>
+                  <span>Delivery fee</span>
+                  <span>₦{deliveryFee.toLocaleString()}</span>
+                </div>
+              )}
               {packagingUnits > 0 && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: 'var(--gray-600)' }}>
                   <span>Takeaway packs ({packagingUnits})</span>

@@ -99,6 +99,7 @@ async function main(): Promise<void> {
         : d === 0 ? pick([OrderStatus.CONFIRMED, OrderStatus.PREPARING, OrderStatus.READY, OrderStatus.IN_TRANSIT, OrderStatus.DELIVERED])
           : rand() < 0.04 ? OrderStatus.CANCELLED : OrderStatus.DELIVERED;
 
+      const closedAt = new Date(createdAt.getTime() + between(10, 45) * 60000);
       const data: Prisma.OrderCreateInput = {
         reference: generateOrderReference(),
         user: { connect: { id: user.id } },
@@ -111,7 +112,10 @@ async function main(): Promise<void> {
         paid,
         paymentMethod: PaymentMethod.FLUTTERWAVE,
         createdAt,
-        updatedAt: new Date(createdAt.getTime() + between(10, 45) * 60000),
+        updatedAt: closedAt,
+        ...(paid && { paidAt: createdAt }),
+        ...(status === OrderStatus.DELIVERED && { deliveredAt: closedAt }),
+        ...(status === OrderStatus.CANCELLED && { cancelledAt: closedAt }),
         items: { create: items },
       };
       await prisma.order.create({ data });

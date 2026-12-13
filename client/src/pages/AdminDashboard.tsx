@@ -162,6 +162,8 @@ export default function AdminDashboard() {
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [packagingFeeInput, setPackagingFeeInput] = useState('');
   const [savingPackagingFee, setSavingPackagingFee] = useState(false);
+  const [deliveryFeeInput, setDeliveryFeeInput] = useState('');
+  const [savingDeliveryFee, setSavingDeliveryFee] = useState(false);
   const [openTimeInput, setOpenTimeInput] = useState('');
   const [closeTimeInput, setCloseTimeInput] = useState('');
   const [savingHours, setSavingHours] = useState(false);
@@ -214,6 +216,7 @@ export default function AdminDashboard() {
         setAnnouncements(a.data.data);
         setSettings(s.data.data);
         setPackagingFeeInput(String(s.data.data.packagingFee));
+        setDeliveryFeeInput(String(s.data.data.deliveryFee));
         setOpenTimeInput(s.data.data.openTime);
         setCloseTimeInput(s.data.data.closeTime);
         setSides(sd.data.data);
@@ -229,12 +232,42 @@ export default function AdminDashboard() {
 
   const handleLogout = () => { clearToken(); navigate('/login'); };
 
+  const mergeOrder = (updated: Order) => {
+    setOrders(prev => prev.map(o => o.id === updated.id ? { ...o, ...updated, items: o.items, user: o.user } : o));
+  };
+
   const updateStatus = async (orderId: string, status: OrderStatus) => {
+    const order = orders.find(o => o.id === orderId);
+    if (status === 'CANCELLED' && order?.paid &&
+      !confirm(`Order ${order.reference} is paid. Cancelling it will refund the customer in full through Flutterwave. Continue?`)) {
+      return;
+    }
     try {
-      await api.patch(`/orders/${orderId}/status`, { status });
-      setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status } : o));
-      toast.success('Order status updated');
-    } catch { toast.error('Failed to update status'); }
+      const { data } = await api.patch<ApiResponse<Order>>(`/orders/${orderId}/status`, { status });
+      mergeOrder(data.data);
+      if (data.data.refundStatus === 'FAILED') {
+        toast.error(`Order cancelled, but the refund failed: ${data.data.refundNote ?? 'unknown error'}`);
+      } else if (data.data.refundStatus === 'REFUNDED') {
+        toast.success('Order cancelled and refunded');
+      } else {
+        toast.success('Order status updated');
+      }
+    } catch (err: unknown) {
+      const e = err as { response?: { data?: { message?: string } } };
+      toast.error(e.response?.data?.message ?? 'Failed to update status');
+    }
+  };
+
+  const retryRefund = async (orderId: string) => {
+    try {
+      const { data } = await api.post<ApiResponse<Order>>(`/orders/${orderId}/refund`);
+      mergeOrder(data.data);
+      if (data.data.refundStatus === 'REFUNDED') toast.success('Refund sent');
+      else toast.error(`Refund failed: ${data.data.refundNote ?? 'unknown error'}`);
+    } catch (err: unknown) {
+      const e = err as { response?: { data?: { message?: string } } };
+      toast.error(e.response?.data?.message ?? 'Refund failed');
+    }
   };
 
   const handleCreateVendor = async (e: React.FormEvent) => {
@@ -435,6 +468,38 @@ export default function AdminDashboard() {
       toast.success('Packaging fee updated — past orders keep their original charge');
     } catch { toast.error('Failed to update packaging fee'); }
     finally { setSavingPackagingFee(false); }
+  };
+
+  const saveDeliveryFee = async (patch: { deliveryFee?: number; deliveryFeeEnabled?: boolean }, success: string) => {
+    setSavingDeliveryFee(true);
+    try {
+      const res = await api.patch<ApiResponse<AppSettings>>('/settings', patch);
+      setSettings(res.data.data);
+      setDeliveryFeeInput(String(res.data.data.deliveryFee));
+      toast.success(success);
+    } catch (err: unknown) {
+      const e = err as { response?: { data?: { message?: string | string[] } } };
+      const msg = e.response?.data?.message;
+      toast.error((Array.isArray(msg) ? msg[0] : msg) ?? 'Failed to update delivery fee');
+    } finally { setSavingDeliveryFee(false); }
+  };
+
+  const handleSaveDeliveryFee = () => {
+    const fee = Number(deliveryFeeInput);
+    if (deliveryFeeInput.trim() === '' || !Number.isInteger(fee) || fee < 0) {
+      toast.error('Enter the delivery fee as a whole number of naira (0 or more)');
+      return;
+    }
+    void saveDeliveryFee({ deliveryFee: fee }, `Delivery fee set to ₦${fee.toLocaleString()} for new orders`);
+  };
+
+  const handleToggleDeliveryFee = () => {
+    if (!settings) return;
+    const enable = !settings.deliveryFeeEnabled;
+    void saveDeliveryFee(
+      { deliveryFeeEnabled: enable },
+      enable ? `Delivery fee back on — new orders pay ₦${settings.deliveryFee.toLocaleString()}` : 'Delivery fee off — new orders deliver free',
+    );
   };
 
   const handleSaveHours = async () => {
@@ -917,6 +982,7 @@ export default function AdminDashboard() {
                     statusBadgeClass={statusBadgeClass}
                     onClose={closeOrderDetail}
                     onUpdateStatus={updateStatus}
+                    onRetryRefund={retryRefund}
                   />
                 )}
               </div>
@@ -1454,6 +1520,57 @@ export default function AdminDashboard() {
 
             {tab === 'settings' && (
               <div>
+                {/* Delivery fee setting */}
+                <div className="card" style={{ padding: 16, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                    <Truck size={16} color="var(--gray-500)" />
+                    <span style={{ fontSize: 13, fontWeight: 600 }}>Delivery fee</span>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={settings?.deliveryFeeEnabled ?? true}
+                    aria-label="Charge a delivery fee"
+                    className="btn btn-ghost btn-sm"
+                    disabled={!settings || savingDeliveryFee}
+                    onClick={handleToggleDeliveryFee}
+                    style={{ display: 'flex', alignItems: 'center', gap: 6, color: settings?.deliveryFeeEnabled ? 'var(--primary)' : 'var(--gray-400)' }}
+                  >
+                    {settings?.deliveryFeeEnabled ? <ToggleRight size={26} /> : <ToggleLeft size={26} />}
+                    <span style={{ fontSize: 13, fontWeight: 600 }}>{settings?.deliveryFeeEnabled ? 'On' : 'Off — free delivery'}</span>
+                  </button>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, opacity: settings?.deliveryFeeEnabled ? 1 : 0.5 }}>
+                    <span style={{ fontSize: 13, color: 'var(--gray-400)' }}>₦</span>
+                    <input
+                      className="input"
+                      type="number"
+                      min={0}
+                      step={10}
+                      inputMode="numeric"
+                      aria-label="Delivery fee amount in naira"
+                      value={deliveryFeeInput}
+                      onChange={e => setDeliveryFeeInput(e.target.value)}
+                      onKeyDown={e => { if (e.key === 'Enter') handleSaveDeliveryFee(); }}
+                      style={{ width: 90 }}
+                    />
+                    <span style={{ fontSize: 12, color: 'var(--gray-400)' }}>per order</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={savingDeliveryFee || deliveryFeeInput === String(settings?.deliveryFee ?? '')}
+                    onClick={handleSaveDeliveryFee}
+                  >
+                    {savingDeliveryFee ? <span className="spinner" style={{ width: 13, height: 13 }} /> : 'Save'}
+                  </button>
+                  <p style={{ fontSize: 11, color: 'var(--gray-400)', width: '100%', margin: 0 }}>
+                    {settings?.deliveryFeeEnabled
+                      ? `New orders are charged ₦${(settings?.deliveryFee ?? 0).toLocaleString()} for delivery.`
+                      : `Delivery is free right now. Your ₦${(settings?.deliveryFee ?? 0).toLocaleString()} amount is kept for when you switch it back on.`}
+                    {' '}Changes apply to orders placed after you save — past orders keep the fee they were charged.
+                  </p>
+                </div>
+
                 {/* Packaging fee setting */}
                 <div className="card" style={{ padding: 16, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>

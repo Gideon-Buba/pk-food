@@ -4,10 +4,10 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ConfigService } from '../config/config.service';
 import { PushService } from './push.service';
 import { TelegramService } from './telegram.service';
+import { orderGrandTotal } from '../orders/order-total.util';
 
-function formatNaira(kobo: number): string {
-  // Prices are stored as Decimal (naira), not kobo — convert to number and format.
-  return `₦${kobo.toLocaleString('en-NG')}`;
+function formatNaira(naira: number): string {
+  return `₦${naira.toLocaleString('en-NG')}`;
 }
 
 @Injectable()
@@ -31,7 +31,7 @@ export class NotificationsService {
       where: { id: orderId },
       include: {
         user: { select: { name: true, email: true, phone: true } },
-        items: { include: { menuItem: true } },
+        items: { include: { menuItem: true, sides: true } },
       },
     });
 
@@ -43,18 +43,15 @@ export class NotificationsService {
     const shortId = orderId.slice(-8).toUpperCase();
 
     const itemLines = order.items
-      .map(
-        (i) =>
-          `${i.quantity}x ${i.menuItem.name} — ${formatNaira(Number(i.unitPrice) * i.quantity)}`,
-      )
+      .map((i) => {
+        const sidesTotal = i.sides.reduce((sum, side) => sum + Number(side.price), 0);
+        const sideNames = i.sides.length ? ` (+ ${i.sides.map((side) => side.name).join(', ')})` : '';
+        return `${i.quantity}x ${i.menuItem.name}${sideNames} — ${formatNaira((Number(i.unitPrice) + sidesTotal) * i.quantity)}`;
+      })
       .join('\n');
 
-    const itemTotal = order.items.reduce(
-      (sum, i) => sum + Number(i.unitPrice) * i.quantity,
-      0,
-    );
-    const deliveryFee = Number(order.deliveryFee);
-    const total = formatNaira(itemTotal + deliveryFee);
+    // Same total the customer was charged: food + sides + delivery + packaging.
+    const total = formatNaira(orderGrandTotal(order));
     const itemCount = order.items.length;
 
     const pushPayload = {

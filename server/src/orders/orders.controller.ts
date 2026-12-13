@@ -68,6 +68,14 @@ export class OrdersController {
     return { data, message: 'Order status updated' };
   }
 
+  @Post(':id/refund')
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
+  async refund(@Param('id') id: string) {
+    const data = await this.ordersService.refundOrder(id);
+    return { data, message: data.refundStatus === 'REFUNDED' ? 'Refund sent' : 'Refund not completed' };
+  }
+
   @Delete(':id')
   async cancelOrder(@CurrentUser() user: User, @Param('id') id: string) {
     const data = await this.ordersService.cancelOrder(id, user.id);

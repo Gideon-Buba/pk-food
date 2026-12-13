@@ -3,8 +3,10 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle, XCircle, ClipboardList, UtensilsCrossed } from 'lucide-react';
 import { api } from '../api/client';
 import type { ApiResponse } from '../types';
+import { useCartStore } from '../store/cart';
+import { PENDING_ORDER_KEY, orderIdFromTxRef } from '../lib/pendingOrder';
 
-type State = 'loading' | 'success' | 'failed';
+type State = 'loading' | 'success' | 'failed' | 'processing';
 
 interface VerifyResult { paid: boolean; status: string; }
 
@@ -13,6 +15,7 @@ export default function OrderConfirmation() {
   const [state, setState] = useState<State>('loading');
   const [message, setMessage] = useState('');
   const navigate = useNavigate();
+  const clearCart = useCartStore(s => s.clearCart);
 
   // Flutterwave appends ?status=successful&tx_ref=...&transaction_id=<numeric>
   const transactionId = searchParams.get('transaction_id');
@@ -20,29 +23,57 @@ export default function OrderConfirmation() {
   const txRef = searchParams.get('tx_ref');
 
   useEffect(() => {
+    // Did this payment start from the current cart (Checkout), or from "Pay now" in My Orders?
+    const orderId = txRef ? orderIdFromTxRef(txRef) : null;
+    const fromCheckout = orderId !== null && localStorage.getItem(PENDING_ORDER_KEY) === orderId;
+    const forgetPendingOrder = () => { if (fromCheckout) localStorage.removeItem(PENDING_ORDER_KEY); };
+    const clearCartIfFromCheckout = () => { if (fromCheckout) clearCart(); };
+
+    // Flutterwave sends no transaction_id when the customer backs out, so check this first.
+    if (flwStatus === 'cancelled') {
+      setState('failed');
+      if (fromCheckout) {
+        forgetPendingOrder();
+        // Release the unpaid order's stock now instead of waiting for it to expire.
+        void api.delete(`/orders/${orderId}`).catch(() => undefined);
+        setMessage('Payment was cancelled. Your cart is still saved, so you can try again.');
+      } else {
+        setMessage('Payment was cancelled. Your order is still waiting — you can pay for it from My Orders for a little while.');
+      }
+      return;
+    }
+
     if (!transactionId) {
       setState('failed');
       setMessage('No transaction ID found.');
       return;
     }
 
-    if (flwStatus === 'cancelled') {
-      setState('failed');
-      setMessage('Payment was cancelled.');
-      return;
-    }
-
     const verify = async (attempt: number): Promise<void> => {
       try {
         const { data } = await api.get<ApiResponse<VerifyResult>>(`/payments/verify/${transactionId}`);
-        if (data.data.paid) {
+        const { paid, status } = data.data;
+        if (paid) {
+          forgetPendingOrder();
+          clearCartIfFromCheckout();
           setState('success');
-        } else if (attempt < 4 && data.data.status === 'pending') {
-          await new Promise(r => setTimeout(r, attempt * 1500));
-          return verify(attempt + 1);
+        } else if (status === 'pending') {
+          if (attempt < 4) {
+            await new Promise(r => setTimeout(r, attempt * 1500));
+            return verify(attempt + 1);
+          }
+          // Still settling (e.g. a bank transfer). The server confirms it automatically.
+          forgetPendingOrder();
+          clearCartIfFromCheckout();
+          setState('processing');
         } else {
+          forgetPendingOrder();
           setState('failed');
-          setMessage(`Payment status: ${data.data.status}`);
+          setMessage(
+            status === 'amount_mismatch' || status === 'refunded'
+              ? "We couldn't accept this payment for your order, so it's being refunded to you. "
+              : `Payment ${status}. You were not charged for this order.`,
+          );
         }
       } catch (err: unknown) {
         const e = err as { response?: { data?: { message?: string } } };
@@ -61,6 +92,23 @@ export default function OrderConfirmation() {
         <div style={{ textAlign: 'center' }}>
           <span className="spinner spinner-primary" style={{ width: 32, height: 32, margin: '0 auto 16px' }} />
           <p style={{ color: 'var(--gray-500)', fontSize: 14 }}>Verifying your payment…</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (state === 'processing') {
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--gray-50)', padding: 24 }}>
+        <div className="card fade-up" style={{ padding: 40, maxWidth: 420, width: '100%', textAlign: 'center' }}>
+          <h2 style={{ fontSize: 22, fontWeight: 800, marginBottom: 8, letterSpacing: '-0.03em' }}>Payment processing</h2>
+          <p style={{ color: 'var(--gray-500)', fontSize: 14, lineHeight: 1.6, marginBottom: 28 }}>
+            Your payment hasn't settled yet. We'll confirm your order automatically as soon as it does — check My Orders in a few minutes.
+          </p>
+          <button className="btn btn-primary btn-full" onClick={() => navigate('/orders')}>
+            <ClipboardList size={15} />
+            Go to my orders
+          </button>
         </div>
       </div>
     );

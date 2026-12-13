@@ -7,24 +7,27 @@ import { lineSavings, lineTotal, useCartStore } from '../store/cart';
 import { FLOORS } from '../constants/floors';
 import type { FloorValue } from '../constants/floors';
 import type { AppSettings, ApiResponse, Order } from '../types';
+import { PENDING_ORDER_KEY } from '../lib/pendingOrder';
 
-const DELIVERY_FEE = Number(import.meta.env.VITE_DELIVERY_FEE ?? 300);
+// Shown until /settings loads; the server always charges the live admin setting.
+const FALLBACK_DELIVERY_FEE = Number(import.meta.env.VITE_DELIVERY_FEE ?? 300);
 const FALLBACK_PACKAGING_FEE = Number(import.meta.env.VITE_PACKAGING_FEE ?? 50);
 
 interface FlutterwaveInitData { link: string; }
 
 export default function Checkout() {
   const navigate = useNavigate();
-  const { items, itemsTotal, clearCart } = useCartStore();
+  const { items, itemsTotal } = useCartStore();
   const [floor, setFloor] = useState<FloorValue | ''>('');
   const [officeNumber, setOfficeNumber] = useState('');
   const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(false);
   const [packagingFeePerUnit, setPackagingFeePerUnit] = useState(FALLBACK_PACKAGING_FEE);
+  const [deliveryFee, setDeliveryFee] = useState(FALLBACK_DELIVERY_FEE);
 
   useEffect(() => {
     api.get<ApiResponse<AppSettings>>('/settings')
-      .then(({ data }) => setPackagingFeePerUnit(data.data.packagingFee))
+      .then(({ data }) => { setPackagingFeePerUnit(data.data.packagingFee); setDeliveryFee(data.data.deliveryFeeCharged); })
       .catch(() => undefined);
   }, []);
 
@@ -34,7 +37,7 @@ export default function Checkout() {
   const savings = items.reduce((s, ci) => s + lineSavings(ci), 0);
   const packagingUnits = items.reduce((s, ci) => s + (ci.menuItem.requiresPackaging ? ci.quantity : 0), 0);
   const packagingFee = packagingUnits * packagingFeePerUnit;
-  const total = subtotal + DELIVERY_FEE + packagingFee;
+  const total = subtotal + deliveryFee + packagingFee;
 
   const apiMessage = (err: unknown): string => {
     const e = err as { response?: { data?: { message?: string } } };
@@ -45,6 +48,12 @@ export default function Checkout() {
     e.preventDefault();
     setLoading(true);
     try {
+      // A previous checkout that never got paid is still holding stock — release it.
+      const previous = localStorage.getItem(PENDING_ORDER_KEY);
+      if (previous) {
+        localStorage.removeItem(PENDING_ORDER_KEY);
+        await api.delete(`/orders/${previous}`).catch(() => undefined);
+      }
       const orderRes = await api.post<ApiResponse<Order>>('/orders', {
         items: items.map(({ menuItem, quantity, selectedSides }) => ({
           menuItemId: menuItem.id,
@@ -53,8 +62,10 @@ export default function Checkout() {
         })),
         floor, officeNumber, phone,
       });
+      localStorage.setItem(PENDING_ORDER_KEY, orderRes.data.data.id);
       const payRes = await api.post<ApiResponse<FlutterwaveInitData>>('/payments/initialize', { orderId: orderRes.data.data.id });
-      clearCart();
+      // The cart is cleared only once payment is confirmed, so backing out of
+      // Flutterwave doesn't lose it.
       window.location.href = payRes.data.data.link;
     } catch (err: unknown) {
       toast.error(apiMessage(err));
@@ -143,9 +154,11 @@ export default function Checkout() {
                 <span>You save</span><span>₦{savings.toLocaleString()}</span>
               </div>
             )}
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--gray-500)', marginBottom: packagingUnits > 0 ? 6 : 12 }}>
-              <span>Delivery</span><span>₦{DELIVERY_FEE.toLocaleString()}</span>
-            </div>
+            {deliveryFee > 0 && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--gray-500)', marginBottom: packagingUnits > 0 ? 6 : 12 }}>
+                <span>Delivery</span><span>₦{deliveryFee.toLocaleString()}</span>
+              </div>
+            )}
             {packagingUnits > 0 && (
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--gray-500)', marginBottom: 12 }}>
                 <span>Takeaway packs ({packagingUnits})</span><span>₦{packagingFee.toLocaleString()}</span>
