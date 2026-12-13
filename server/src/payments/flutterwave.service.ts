@@ -78,8 +78,9 @@ export class FlutterwaveService {
       );
       return res.data.data ?? null;
     } catch (err) {
-      const status = (err as AxiosError).response?.status;
-      if (status !== undefined && status >= 400 && status < 500) return null;
+      if (isTransactionNotFound(err)) return null;
+      // Anything else — bad/expired key (401/403), rate limit, outage — means
+      // "couldn't check", never "unpaid". Callers retry later.
       throw err;
     }
   }
@@ -95,6 +96,14 @@ export class FlutterwaveService {
       throw new Error(res.data.message || 'Flutterwave refused the refund');
     }
   }
+}
+
+/** Flutterwave's answer when it has no transaction for a reference: 404, or 400 "No transaction was found…". */
+export function isTransactionNotFound(err: unknown): boolean {
+  const res = (err as AxiosError<{ message?: string }>).response;
+  if (!res) return false;
+  if (res.status === 404) return true;
+  return res.status === 400 && /no transaction/i.test(res.data?.message ?? '');
 }
 
 export function describeFlutterwaveError(err: unknown): string {
