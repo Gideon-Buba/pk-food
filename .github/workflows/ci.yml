@@ -46,6 +46,56 @@ jobs:
       - name: Unit tests
         run: npm test -- --forceExit --passWithNoTests
 
+  # ── Database: migrations + integration tests on real Postgres ─────────────
+  database:
+    name: Database
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+
+    services:
+      postgres:
+        # Same major version as production (Supabase, Postgres 17)
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: pkfood_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d pkfood_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/pkfood_ci
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      - name: Apply all migrations to an empty database
+        run: npx prisma migrate deploy
+
+      - name: Check schema.prisma matches the migrations
+        run: npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+
+      - name: Integration tests
+        run: npm run test:int
+
   # ── Client: typecheck + production build ──────────────────────────────────
   client:
     name: Client
@@ -73,7 +123,7 @@ jobs:
   # ── Deploy: SSH to VPS (runs only on main after both jobs pass) ───────────
   deploy:
     name: Deploy to VPS
-    needs: [server, client]
+    needs: [server, database, client]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:

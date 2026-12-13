@@ -8,6 +8,7 @@
     "dev": "nest start --watch",
     "prisma": "prisma",
     "test": "jest",
+    "test:int": "jest --testRegex int-spec --runInBand",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "seed:demo-orders": "ts-node --transpile-only prisma/seed-demo-orders.ts"
