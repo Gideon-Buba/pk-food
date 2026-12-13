@@ -9,7 +9,8 @@ import type { FloorValue } from '../constants/floors';
 import type { AppSettings, ApiResponse, Order } from '../types';
 import { PENDING_ORDER_KEY } from '../lib/pendingOrder';
 
-const DELIVERY_FEE = Number(import.meta.env.VITE_DELIVERY_FEE ?? 300);
+// Shown until /settings loads; the server always charges the live admin setting.
+const FALLBACK_DELIVERY_FEE = Number(import.meta.env.VITE_DELIVERY_FEE ?? 300);
 const FALLBACK_PACKAGING_FEE = Number(import.meta.env.VITE_PACKAGING_FEE ?? 50);
 
 interface FlutterwaveInitData { link: string; }
@@ -22,10 +23,11 @@ export default function Checkout() {
   const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(false);
   const [packagingFeePerUnit, setPackagingFeePerUnit] = useState(FALLBACK_PACKAGING_FEE);
+  const [deliveryFee, setDeliveryFee] = useState(FALLBACK_DELIVERY_FEE);
 
   useEffect(() => {
     api.get<ApiResponse<AppSettings>>('/settings')
-      .then(({ data }) => setPackagingFeePerUnit(data.data.packagingFee))
+      .then(({ data }) => { setPackagingFeePerUnit(data.data.packagingFee); setDeliveryFee(data.data.deliveryFeeCharged); })
       .catch(() => undefined);
   }, []);
 
@@ -35,7 +37,7 @@ export default function Checkout() {
   const savings = items.reduce((s, ci) => s + lineSavings(ci), 0);
   const packagingUnits = items.reduce((s, ci) => s + (ci.menuItem.requiresPackaging ? ci.quantity : 0), 0);
   const packagingFee = packagingUnits * packagingFeePerUnit;
-  const total = subtotal + DELIVERY_FEE + packagingFee;
+  const total = subtotal + deliveryFee + packagingFee;
 
   const apiMessage = (err: unknown): string => {
     const e = err as { response?: { data?: { message?: string } } };
@@ -153,7 +155,7 @@ export default function Checkout() {
               </div>
             )}
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--gray-500)', marginBottom: packagingUnits > 0 ? 6 : 12 }}>
-              <span>Delivery</span><span>₦{DELIVERY_FEE.toLocaleString()}</span>
+              <span>Delivery</span><span>{deliveryFee === 0 ? 'Free' : `₦${deliveryFee.toLocaleString()}`}</span>
             </div>
             {packagingUnits > 0 && (
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--gray-500)', marginBottom: 12 }}>

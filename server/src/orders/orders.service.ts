@@ -16,7 +16,6 @@ import {
   User,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { ConfigService } from '../config/config.service';
 import { AppSettings, SettingsService } from '../settings/settings.service';
 import { startOfStoreDay } from '../settings/store-hours.util';
 import { FlutterwaveService, describeFlutterwaveError } from '../payments/flutterwave.service';
@@ -51,7 +50,6 @@ export class OrdersService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly config: ConfigService,
     private readonly settings: SettingsService,
     private readonly flutterwave: FlutterwaveService,
   ) {}
@@ -137,7 +135,8 @@ export class OrdersService {
           floor: dto.floor ?? user.floor ?? '',
           officeNumber: dto.officeNumber ?? user.officeNumber ?? '',
           phone: dto.phone,
-          deliveryFee: this.config.deliveryFee,
+          // Snapshot of the admin setting at order time (0 while the fee is switched off).
+          deliveryFee: settings.deliveryFeeCharged,
           packagingFee: packagingUnits * packagingFeePerUnit,
           items: {
             create: dto.items.map((orderItem) => {

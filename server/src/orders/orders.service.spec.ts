@@ -8,7 +8,6 @@ import {
 import { ItemStatus, OrderStatus, Role } from '@prisma/client';
 import { OrdersService } from './orders.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { ConfigService } from '../config/config.service';
 import { FlutterwaveService } from '../payments/flutterwave.service';
 import { SettingsService } from '../settings/settings.service';
 
@@ -68,9 +67,8 @@ describe('OrdersService', () => {
     menuItemSide: Record<string, jest.Mock>;
   };
 
-  const mockConfig = { deliveryFee: 300 };
   const mockSettings = {
-    get: jest.fn().mockResolvedValue({ packagingFee: 50, openTime: '08:00', closeTime: '20:00', isOpen: true }),
+    get: jest.fn().mockResolvedValue({ packagingFee: 50, deliveryFee: 300, deliveryFeeEnabled: true, deliveryFeeCharged: 300, openTime: '08:00', closeTime: '20:00', isOpen: true }),
   };
 
   beforeEach(async () => {
@@ -101,7 +99,6 @@ describe('OrdersService', () => {
       providers: [
         OrdersService,
         { provide: PrismaService, useValue: prisma },
-        { provide: ConfigService, useValue: mockConfig },
         { provide: FlutterwaveService, useValue: flutterwave },
         { provide: SettingsService, useValue: mockSettings },
       ],
@@ -172,6 +169,26 @@ describe('OrdersService', () => {
       expect(prisma.order.create).toHaveBeenCalled();
       const createArg = prisma.order.create.mock.calls[0][0] as { data: { reference: string } };
       expect(createArg.data.reference).toMatch(/^PK[0-9A-HJKMNP-TV-Z]{5}$/);
+    });
+
+    it('charges the delivery fee set by the admin', async () => {
+      mockSettings.get.mockResolvedValueOnce({ packagingFee: 50, deliveryFee: 250, deliveryFeeEnabled: true, deliveryFeeCharged: 250, openTime: '08:00', closeTime: '20:00', isOpen: true });
+      prisma.menuItem.findMany.mockResolvedValue([mockMenuItem()]);
+      prisma.order.create.mockResolvedValue(mockOrder());
+
+      await service.createOrder(actor as never, dto);
+
+      expect(prisma.order.create.mock.calls[0][0]).toMatchObject({ data: { deliveryFee: 250 } });
+    });
+
+    it('charges no delivery fee while the admin has it switched off', async () => {
+      mockSettings.get.mockResolvedValueOnce({ packagingFee: 50, deliveryFee: 300, deliveryFeeEnabled: false, deliveryFeeCharged: 0, openTime: '08:00', closeTime: '20:00', isOpen: true });
+      prisma.menuItem.findMany.mockResolvedValue([mockMenuItem()]);
+      prisma.order.create.mockResolvedValue(mockOrder());
+
+      await service.createOrder(actor as never, dto);
+
+      expect(prisma.order.create.mock.calls[0][0]).toMatchObject({ data: { deliveryFee: 0 } });
     });
 
     type CreatedItems = { data: { items: { create: { unitPrice: number; originalUnitPrice: number; discountPercent: number }[] } } };

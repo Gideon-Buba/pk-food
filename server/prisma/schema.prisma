@@ -258,12 +258,16 @@ model Announcement {
 // Orders snapshot the fee at creation time (Order.packagingFee), so changing
 // this here never affects past orders — only ones placed after the change.
 model Settings {
-  id           String   @id @default("singleton")
-  packagingFee Int      @default(50)
+  id                 String   @id @default("singleton")
+  packagingFee       Int      @default(50)
+  // Flat delivery fee in naira. Null = use the DELIVERY_FEE env value.
+  deliveryFee        Int?
+  // Off = orders are placed with no delivery fee. The amount above is kept.
+  deliveryFeeEnabled Boolean  @default(true)
   // "HH:mm" 24h, evaluated in Africa/Lagos — see store-hours.util.ts
-  openTime     String   @default("08:00")
-  closeTime    String   @default("20:00")
-  updatedAt    DateTime @updatedAt
+  openTime           String   @default("08:00")
+  closeTime          String   @default("20:00")
+  updatedAt          DateTime @updatedAt
 
   @@map("settings")
 }

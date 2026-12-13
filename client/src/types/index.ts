@@ -129,6 +129,11 @@ export interface CartItem {
 
 export interface AppSettings {
   packagingFee: number;
+  /** Configured delivery amount, kept while the fee is switched off. */
+  deliveryFee: number;
+  deliveryFeeEnabled: boolean;
+  /** What a new order is charged for delivery right now (0 when switched off). */
+  deliveryFeeCharged: number;
   openTime: string;
   closeTime: string;
   isOpen: boolean;

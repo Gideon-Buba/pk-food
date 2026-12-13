@@ -19,7 +19,7 @@ describe('OrdersService (integration, real Postgres)', () => {
   const config = new ConfigService();
   const settings = new SettingsService(prisma, config);
   const flutterwave = { refund: jest.fn().mockResolvedValue(undefined) } as unknown as FlutterwaveService;
-  const orders = new OrdersService(prisma, config, settings, flutterwave);
+  const orders = new OrdersService(prisma, settings, flutterwave);
 
   let staff: User;
   let vendorId: string;
