@@ -275,7 +275,7 @@ export default function OrderDetailPanel({
           <Row label="Items">{naira(itemsSubtotal)}</Row>
           {sidesSubtotal > 0 && <Row label="Sides">{naira(sidesSubtotal)}</Row>}
           <Row label={`Takeaway packs (${packCount})`}>{naira(packagingFee)}</Row>
-          <Row label="Delivery">{naira(deliveryFee)}</Row>
+          {deliveryFee > 0 && <Row label="Delivery">{naira(deliveryFee)}</Row>}
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 15, fontWeight: 800, paddingTop: 8, marginTop: 6, borderTop: '1px solid var(--gray-100)' }}>
             <span>Total</span><span style={{ color: 'var(--primary)' }}>{naira(total)}</span>
           </div>

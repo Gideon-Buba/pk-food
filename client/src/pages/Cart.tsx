@@ -120,10 +120,12 @@ export default function Cart() {
                   <span>₦{savings.toLocaleString()}</span>
                 </div>
               )}
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: 'var(--gray-600)' }}>
-                <span>Delivery fee</span>
-                <span>{deliveryFee === 0 ? 'Free' : `₦${deliveryFee.toLocaleString()}`}</span>
-              </div>
+              {deliveryFee > 0 && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: 'var(--gray-600)' }}>
+                  <span>Delivery fee</span>
+                  <span>₦{deliveryFee.toLocaleString()}</span>
+                </div>
+              )}
               {packagingUnits > 0 && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: 'var(--gray-600)' }}>
                   <span>Takeaway packs ({packagingUnits})</span>

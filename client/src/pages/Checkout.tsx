@@ -154,9 +154,11 @@ export default function Checkout() {
                 <span>You save</span><span>₦{savings.toLocaleString()}</span>
               </div>
             )}
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--gray-500)', marginBottom: packagingUnits > 0 ? 6 : 12 }}>
-              <span>Delivery</span><span>{deliveryFee === 0 ? 'Free' : `₦${deliveryFee.toLocaleString()}`}</span>
-            </div>
+            {deliveryFee > 0 && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--gray-500)', marginBottom: packagingUnits > 0 ? 6 : 12 }}>
+                <span>Delivery</span><span>₦{deliveryFee.toLocaleString()}</span>
+              </div>
+            )}
             {packagingUnits > 0 && (
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--gray-500)', marginBottom: 12 }}>
                 <span>Takeaway packs ({packagingUnits})</span><span>₦{packagingFee.toLocaleString()}</span>

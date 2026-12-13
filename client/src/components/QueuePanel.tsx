@@ -490,8 +490,10 @@ function OrderCard({ order, action, onAction, loading, highlight }: OrderCardPro
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <span style={{ fontSize: 12, color: 'var(--gray-400)' }}>
-          + ₦{Number(order.deliveryFee).toLocaleString()} delivery
-          {packCount(order) > 0 && ` · ${packCount(order)} pack${packCount(order) > 1 ? 's' : ''}`}
+          {[
+            Number(order.deliveryFee) > 0 && `+ ₦${Number(order.deliveryFee).toLocaleString()} delivery`,
+            packCount(order) > 0 && `${packCount(order)} pack${packCount(order) > 1 ? 's' : ''}`,
+          ].filter(Boolean).join(' · ')}
         </span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span className={`badge ${order.paid ? 'badge-green' : 'badge-yellow'}`}>

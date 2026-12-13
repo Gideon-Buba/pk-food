@@ -5,6 +5,8 @@ import toast from 'react-hot-toast';
 import { api } from '../api/client';
 import type { ApiResponse, Order, OrderItem, OrderStatus, RefundStatus } from '../types';
 
+const FEES_DIVIDER = { paddingTop: 6, borderTop: '1px solid var(--gray-100)' } as const;
+
 const STATUS_META: Record<OrderStatus, { label: string; color: string; bg: string; icon: React.ReactNode; step: number }> = {
   PENDING:    { label: 'Pending',     color: 'var(--gray-500)',   bg: 'var(--gray-100)',      icon: <Clock size={14} />,        step: 0 },
   CONFIRMED:  { label: 'Confirmed',   color: 'var(--info)',       bg: 'var(--info-light)',     icon: <Package size={14} />,      step: 1 },
@@ -126,7 +128,8 @@ function OrderCard({ order, expanded, onToggle, onCancelled }: { order: Order; e
   const [paying, setPaying] = useState(false);
   const meta = STATUS_META[order.status];
   const refund = order.refundStatus ? REFUND_META[order.refundStatus] : undefined;
-  const total = Number(order.deliveryFee) + Number(order.packagingFee ?? 0) + order.items.reduce((s, i) => s + lineTotal(i), 0);
+  const deliveryFee = Number(order.deliveryFee);
+  const total = deliveryFee + Number(order.packagingFee ?? 0) + order.items.reduce((s, i) => s + lineTotal(i), 0);
   const packCount = order.items.reduce((s, i) => s + (i.requiresPackaging ? i.quantity : 0), 0);
   const isActive = order.status !== 'DELIVERED' && order.status !== 'CANCELLED';
   const canCancel = order.status === 'PENDING' && !order.paid;
@@ -250,17 +253,19 @@ function OrderCard({ order, expanded, onToggle, onCancelled }: { order: Order; e
                 <span style={{ fontWeight: 600 }}>₦{lineTotal(item).toLocaleString()}</span>
               </div>
             ))}
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--gray-500)', paddingTop: 6, borderTop: '1px solid var(--gray-100)' }}>
-              <span>Delivery</span>
-              <span>₦{Number(order.deliveryFee).toLocaleString()}</span>
-            </div>
+            {deliveryFee > 0 && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--gray-500)', ...FEES_DIVIDER }}>
+                <span>Delivery</span>
+                <span>₦{deliveryFee.toLocaleString()}</span>
+              </div>
+            )}
             {packCount > 0 && (
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--gray-500)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--gray-500)', ...(deliveryFee > 0 ? {} : FEES_DIVIDER) }}>
                 <span>Takeaway packs ({packCount})</span>
                 <span>₦{Number(order.packagingFee ?? 0).toLocaleString()}</span>
               </div>
             )}
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: 14 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: 14, ...(deliveryFee > 0 || packCount > 0 ? {} : FEES_DIVIDER) }}>
               <span>Total</span>
               <span style={{ color: 'var(--primary)' }}>₦{total.toLocaleString()}</span>
             </div>
