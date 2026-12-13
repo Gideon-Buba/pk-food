@@ -147,7 +147,18 @@ jobs:
             # Load only what the build needs. Sourcing the whole .env breaks on
             # unquoted values with spaces (e.g. bank details).
             set -a; eval "$(grep -E '^(DATABASE_URL|VITE_[A-Z_]+)=' .env)"; set +a
-            cd server && npm ci && npx prisma generate && npx prisma migrate deploy && npm run build
-            cd ../client && npm ci && npm run build
+            # One install at the repo root: this is an npm workspace, and running
+            # `npm ci` inside client/ or server/ wipes the other one's packages.
+            npm ci
+            cd server && npx prisma generate && npx prisma migrate deploy && npm run build
+            cd ../client && npm run build
+            cd ..
             pm2 restart pk-food-server --update-env
-            echo "Deployed $(git rev-parse --short HEAD)"
+            # Fail the job if the app doesn't stay up, instead of reporting success.
+            sleep 15
+            if ! pm2 jlist | node -e 'const a=JSON.parse(require("fs").readFileSync(0,"utf8")).find(p=>p.name==="pk-food-server"); process.exit(a && a.pm2_env.status==="online" && Date.now()-a.pm2_env.pm_uptime>10000 ? 0 : 1)'; then
+              echo "pk-food-server is not staying up after restart:"
+              pm2 logs pk-food-server --err --lines 40 --nostream
+              exit 1
+            fi
+            echo "Deployed $(git rev-parse --short HEAD) and pk-food-server is online"
