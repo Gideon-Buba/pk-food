@@ -16,7 +16,9 @@ import {
   Clock,
 } from "lucide-react";
 import toast from "react-hot-toast";
-import { api, clearToken, getToken } from "../api/client";
+import { api, getToken } from "../api/client";
+import { signOut } from "../lib/push";
+import { NotifyCard } from "../components/NotifyCard";
 import { useCartStore } from "../store/cart";
 import { applyDiscount } from "../lib/utils";
 import { CATEGORY_META, CATEGORY_ORDER } from "../constants/categories";
@@ -932,8 +934,7 @@ export default function Menu() {
         closeTime={storeHours.closeTime}
         userName={userName}
         onLogout={() => {
-          clearToken();
-          navigate("/login");
+          void signOut().then(() => navigate("/login"));
         }}
       />
     );
@@ -1095,8 +1096,7 @@ export default function Menu() {
             <button
               className="btn btn-ghost btn-icon top-nav-desktop-only"
               onClick={() => {
-                clearToken();
-                navigate("/login");
+                void signOut().then(() => navigate("/login"));
               }}
               title="Sign out"
               style={{ color: "var(--gray-500)" }}
@@ -1245,6 +1245,8 @@ export default function Menu() {
         className="page-wrap"
         style={{ paddingTop: 20, ...(count > 0 ? { paddingBottom: 160 } : {}) }}
       >
+        {!loading && !search && <NotifyCard role={userRole} />}
+
         {/* ── Status banners ─────────────────────────────── */}
         {visibleStatuses.length > 0 && (
           <div

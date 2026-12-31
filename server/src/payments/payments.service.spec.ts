@@ -44,7 +44,7 @@ describe('PaymentsService', () => {
   let service: PaymentsService;
   let prismaOrder: Record<string, jest.Mock>;
   let orders: { restoreStock: jest.Mock; reserveStock: jest.Mock; cancelUnpaid: jest.Mock; refundOrder: jest.Mock };
-  let notifications: { notifyNewOrder: jest.Mock };
+  let notifications: { notifyNewOrder: jest.Mock; notifyOrderStatus: jest.Mock };
   let flutterwave: Record<keyof FlutterwaveService, jest.Mock>;
 
   const mockConfig = {
@@ -67,7 +67,10 @@ describe('PaymentsService', () => {
       cancelUnpaid: jest.fn().mockResolvedValue(true),
       refundOrder: jest.fn().mockResolvedValue({ refundStatus: 'REFUNDED' }),
     };
-    notifications = { notifyNewOrder: jest.fn().mockResolvedValue(undefined) };
+    notifications = {
+      notifyNewOrder: jest.fn().mockResolvedValue(undefined),
+      notifyOrderStatus: jest.fn().mockResolvedValue(undefined),
+    };
     flutterwave = {
       initialize: jest.fn().mockResolvedValue('https://checkout.flutterwave.com/v3/hosted/pay/abc'),
       verify: jest.fn(),
@@ -133,6 +136,7 @@ describe('PaymentsService', () => {
         data: expect.objectContaining({ paid: true, status: 'CONFIRMED', paymentTransactionId: '12345' }),
       });
       expect(notifications.notifyNewOrder).toHaveBeenCalledWith('order1');
+      expect(notifications.notifyOrderStatus).toHaveBeenCalledWith('order1', 'CONFIRMED');
     });
 
     it('does not notify twice when verify already confirmed it', async () => {
@@ -221,6 +225,7 @@ describe('PaymentsService', () => {
       expect(orders.reserveStock).toHaveBeenCalled();
       expect(result).toEqual({ paid: true, status: 'successful' });
       expect(notifications.notifyNewOrder).toHaveBeenCalledWith('order1');
+      expect(notifications.notifyOrderStatus).toHaveBeenCalledWith('order1', 'CONFIRMED');
     });
 
     it('refunds a late payment when the food has sold out', async () => {

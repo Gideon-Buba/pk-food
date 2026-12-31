@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
-import { clearToken } from '../api/client';
+import { signOut } from '../lib/push';
+import { NotifyCard } from '../components/NotifyCard';
 import QueuePanel from '../components/QueuePanel';
 
 export default function RunnerQueue() {
@@ -15,7 +16,7 @@ export default function RunnerQueue() {
           </div>
           <button
             className="btn btn-ghost btn-icon"
-            onClick={() => { clearToken(); navigate('/login'); }}
+            onClick={() => { void signOut().then(() => navigate('/login')); }}
             title="Sign out"
             style={{ color: 'var(--error)' }}
           >
@@ -25,6 +26,7 @@ export default function RunnerQueue() {
       </header>
 
       <div className="page-wrap" style={{ maxWidth: 680, paddingTop: 24 }}>
+        <NotifyCard role="RUNNER" />
         <QueuePanel />
       </div>
     </div>

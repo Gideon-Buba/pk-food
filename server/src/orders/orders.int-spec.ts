@@ -9,6 +9,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ConfigService } from '../config/config.service';
 import { SettingsService } from '../settings/settings.service';
 import { FlutterwaveService } from '../payments/flutterwave.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { OrdersService } from './orders.service';
 
 const RUN = `it${Date.now().toString(36)}`;
@@ -19,7 +20,8 @@ describe('OrdersService (integration, real Postgres)', () => {
   const config = new ConfigService();
   const settings = new SettingsService(prisma, config);
   const flutterwave = { refund: jest.fn().mockResolvedValue(undefined) } as unknown as FlutterwaveService;
-  const orders = new OrdersService(prisma, settings, flutterwave);
+  const notifications = { notifyOrderStatus: jest.fn().mockResolvedValue(undefined) } as unknown as NotificationsService;
+  const orders = new OrdersService(prisma, settings, flutterwave, notifications);
 
   let staff: User;
   let vendorId: string;

@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle, XCircle, ClipboardList, UtensilsCrossed } from 'lucide-react';
 import { api } from '../api/client';
 import type { ApiResponse } from '../types';
+import { NotifyCard } from '../components/NotifyCard';
 import { useCartStore } from '../store/cart';
 import { PENDING_ORDER_KEY, orderIdFromTxRef } from '../lib/pendingOrder';
 
@@ -127,6 +128,7 @@ export default function OrderConfirmation() {
               Your order is being prepared. A runner will deliver it to your floor shortly.
             </p>
             <p style={{ color: 'var(--gray-400)', fontSize: 12, fontFamily: 'monospace', marginBottom: 28 }}>Ref: {txRef}</p>
+            <NotifyCard />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <button className="btn btn-primary btn-full" onClick={() => navigate('/orders')}>
                 <ClipboardList size={15} />

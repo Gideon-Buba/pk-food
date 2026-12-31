@@ -1,4 +1,5 @@
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { jwtDecode } from 'jwt-decode';
 import { Toaster } from 'react-hot-toast';
 import Login from './pages/Login';
@@ -15,6 +16,7 @@ import VerifyEmail from './pages/VerifyEmail';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
 import Profile from './pages/Profile';
+import { syncPush } from './lib/push';
 import BottomNav from './components/BottomNav';
 import ActiveOrderBar from './components/ActiveOrderBar';
 
@@ -35,6 +37,22 @@ function RoleHome() {
 function AppContent() {
   const { pathname } = useLocation();
   const isAuth = AUTH_PATHS.some(p => pathname === p || pathname.startsWith(p + '?'));
+  const navigate = useNavigate();
+
+  // Keeps this device's notifications tied to whoever just signed in.
+  useEffect(() => {
+    if (!isAuth) void syncPush();
+  }, [isAuth]);
+
+  // A tapped notification asks the open app to go to the right screen.
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const onMessage = (event: MessageEvent<{ type?: string; path?: string } | null>) => {
+      if (event.data?.type === 'open-path' && event.data.path) navigate(event.data.path);
+    };
+    navigator.serviceWorker.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage);
+  }, [navigate]);
 
   return (
     <>

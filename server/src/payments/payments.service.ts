@@ -250,6 +250,7 @@ export class PaymentsService {
     });
     if (count > 0) {
       void this.notifications.notifyNewOrder(order.id).catch(() => undefined);
+      void this.notifications.notifyOrderStatus(order.id, OrderStatus.CONFIRMED);
       return { paid: true, status: 'successful' };
     }
 
@@ -269,6 +270,7 @@ export class PaymentsService {
       });
       this.logger.log(`Revived order ${order.reference} after a late payment`);
       void this.notifications.notifyNewOrder(order.id).catch(() => undefined);
+      void this.notifications.notifyOrderStatus(order.id, OrderStatus.CONFIRMED);
       return { paid: true, status: 'successful' };
     } catch (err) {
       this.logger.warn(`Could not revive order ${order.reference}: ${describeFlutterwaveError(err)}`);
@@ -308,6 +310,7 @@ export class PaymentsService {
         data: { refundNote: `${note}. Refund failed: ${after.refundNote ?? 'unknown error'}` },
       });
     }
+    void this.notifications.notifyOrderStatus(orderId, OrderStatus.CANCELLED);
   }
 
   /** The customer paid twice (e.g. two tabs). Keep the first charge, return the second. */

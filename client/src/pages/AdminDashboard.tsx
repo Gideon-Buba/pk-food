@@ -6,7 +6,9 @@ import OrderDetailPanel from '../components/OrderDetailPanel';
 import RevenuePanel from '../components/RevenuePanel';
 import { FLOORS } from '../constants/floors';
 import toast from 'react-hot-toast';
-import { api, clearToken } from '../api/client';
+import { api } from '../api/client';
+import { signOut } from '../lib/push';
+import { NotifyCard } from '../components/NotifyCard';
 import type { ApiResponse, AppSettings, FoodCategory, MenuItem, Order, OrderStatus, Side, User, Vendor } from '../types';
 import { CATEGORY_META, CATEGORY_ORDER } from '../constants/categories';
 import { applyDiscount } from '../lib/utils';
@@ -230,7 +232,7 @@ export default function AdminDashboard() {
     api.get<ApiResponse<User>>('/auth/me').then(({ data }) => setMe(data.data)).catch(() => undefined);
   }, []);
 
-  const handleLogout = () => { clearToken(); navigate('/login'); };
+  const handleLogout = () => { void signOut().then(() => navigate('/login')); };
 
   const mergeOrder = (updated: Order) => {
     setOrders(prev => prev.map(o => o.id === updated.id ? { ...o, ...updated, items: o.items, user: o.user } : o));
@@ -770,6 +772,8 @@ export default function AdminDashboard() {
 
         {/* Main content */}
         <main style={{ flex: 1, minWidth: 0, padding: '24px', overflowX: 'hidden' }}>
+
+          <NotifyCard role="ADMIN" />
 
           {/* Section heading */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
