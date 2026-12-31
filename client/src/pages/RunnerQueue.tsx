@@ -8,7 +8,7 @@ export default function RunnerQueue() {
   const navigate = useNavigate();
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--gray-50)' }}>
+    <div style={{ minHeight: '100dvh', background: 'var(--gray-50)' }}>
       <header className="nav-header">
         <div className="nav-inner">
           <div style={{ fontWeight: 800, fontSize: 17, flex: 1, letterSpacing: '-0.02em' }}>

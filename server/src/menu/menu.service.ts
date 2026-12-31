@@ -38,7 +38,8 @@ export class MenuService {
     const items = await this.prisma.menuItem.findMany({
       where: onlyAvailable ? { status: ItemStatus.AVAILABLE } : undefined,
       include: itemInclude,
-      orderBy: { createdAt: 'desc' },
+      // Dishes added together share a date, so without the rest they'd shuffle on every load.
+      orderBy: [{ createdAt: 'desc' }, { name: 'asc' }, { id: 'asc' }],
     });
     return items.map(serializeItem);
   }

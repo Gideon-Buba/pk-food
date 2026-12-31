@@ -77,7 +77,7 @@ export default function ResetPassword() {
                     onChange={e => setPassword(e.target.value)}
                     required
                     minLength={8}
-                    autoFocus
+                    autoFocus={window.matchMedia('(hover: hover)').matches}
                     className="pr-10"
                     disabled={!token}
                   />

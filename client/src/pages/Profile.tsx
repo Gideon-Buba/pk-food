@@ -111,7 +111,7 @@ export default function Profile() {
   const telegramLinked = Boolean(user?.telegramChatId);
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--gray-50)' }}>
+    <div style={{ minHeight: '100dvh', background: 'var(--gray-50)' }}>
       {/* Header */}
       <header className="app-header">
         <div className="app-header-inner">

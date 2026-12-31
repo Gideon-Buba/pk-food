@@ -64,7 +64,7 @@ export default function ForgotPassword() {
                   value={email}
                   onChange={e => setEmail(e.target.value)}
                   required
-                  autoFocus
+                  autoFocus={window.matchMedia('(hover: hover)').matches}
                 />
               </div>
 

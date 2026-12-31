@@ -27,7 +27,7 @@ export default function VerifyEmail() {
   }, []);
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--gray-50)' }}>
+    <div style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--gray-50)' }}>
       <div style={{ background: '#fff', padding: 40, borderRadius: 16, boxShadow: 'var(--shadow-md)', textAlign: 'center', maxWidth: 400, width: '100%' }}>
         {status === 'loading' && (
           <>

@@ -71,7 +71,7 @@ export default function Checkout() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--gray-50)' }}>
+    <div style={{ minHeight: '100dvh', background: 'var(--gray-50)' }}>
       <header className="nav-header">
         <div className="nav-inner">
           <button className="btn btn-ghost btn-icon-sm" onClick={() => navigate('/cart')}><ChevronLeft size={20} /></button>

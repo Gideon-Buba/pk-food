@@ -71,31 +71,16 @@ function ItemCard({ item, index, totalQty, simpleLine, canOrder, onAdd, onUpdate
   const available = item.status === "AVAILABLE";
   return (
     <div
-      className="fade-up"
+      className={`fade-up dish-card${available ? " dish-card--available" : ""}`}
       style={{
         background: "#fff",
         borderRadius: 16,
         overflow: "hidden",
-        boxShadow: "0 2px 12px rgba(0,0,0,0.07)",
         border: "1px solid var(--gray-100)",
         display: "flex",
         flexDirection: "column",
-        transition: "box-shadow 0.2s ease, transform 0.2s ease",
         animationDelay: `${index * 25}ms`,
         opacity: available ? 1 : 0.72,
-      }}
-      onMouseEnter={(e) => {
-        if (available) {
-          (e.currentTarget as HTMLDivElement).style.boxShadow =
-            "0 8px 28px rgba(0,0,0,0.13)";
-          (e.currentTarget as HTMLDivElement).style.transform =
-            "translateY(-3px)";
-        }
-      }}
-      onMouseLeave={(e) => {
-        (e.currentTarget as HTMLDivElement).style.boxShadow =
-          "0 2px 12px rgba(0,0,0,0.07)";
-        (e.currentTarget as HTMLDivElement).style.transform = "translateY(0)";
       }}
     >
       <div
@@ -237,13 +222,15 @@ function ItemCard({ item, index, totalQty, simpleLine, canOrder, onAdd, onUpdate
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
+            flexWrap: "wrap",
             gap: 8,
+            minHeight: 32,
             marginTop: "auto",
           }}
         >
           <PriceTag price={Number(item.price)} discountPercent={item.discountPercent ?? 0} />
           {!canOrder ? null : simpleLine ? (
-            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <div style={{ display: "flex", alignItems: "center" }}>
               <button
                 className="qty-btn"
                 onClick={() => onUpdate(simpleLine.lineId, simpleLine.quantity - 1)}
@@ -334,6 +321,7 @@ function SidePickerModal({ item, sides, onClose, onConfirm }: SidePickerModalPro
 
   return (
     <div
+      className="sheet-overlay"
       style={{
         position: "fixed",
         inset: 0,
@@ -352,7 +340,7 @@ function SidePickerModal({ item, sides, onClose, onConfirm }: SidePickerModalPro
           borderRadius: "20px 20px 0 0",
           width: "100%",
           maxWidth: 480,
-          maxHeight: "92vh",
+          maxHeight: "92dvh",
           display: "flex",
           flexDirection: "column",
           overflow: "hidden",
@@ -474,7 +462,7 @@ function SidePickerModal({ item, sides, onClose, onConfirm }: SidePickerModalPro
         </div>
 
         {/* Sticky footer */}
-        <div style={{ padding: "14px 20px", borderTop: "1px solid var(--gray-100)", flexShrink: 0 }}>
+        <div style={{ padding: "14px 20px max(14px, env(safe-area-inset-bottom))", borderTop: "1px solid var(--gray-100)", flexShrink: 0 }}>
           <button
             className="btn btn-primary btn-lg btn-full"
             style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}
@@ -639,7 +627,7 @@ export default function Menu() {
   const initials = userName ? userName[0].toUpperCase() : "?";
 
   return (
-    <div style={{ minHeight: "100vh", background: "#f4f6f4" }}>
+    <div style={{ minHeight: "100dvh", background: "#f4f6f4" }}>
       {/* ── Sticky Nav ─────────────────────────────────── */}
       <header className="app-header">
         <div className="app-header-inner">
@@ -851,7 +839,7 @@ export default function Menu() {
 
       <div
         className="page-wrap"
-        style={{ paddingTop: 20, ...(count > 0 ? { paddingBottom: 160 } : {}) }}
+        style={{ paddingTop: 20 }}
       >
         {!loading && !search && <NotifyCard role={userRole} />}
 
@@ -982,7 +970,11 @@ export default function Menu() {
         {/* ── Vendor tabs ─────────────────────────────────── */}
         <div
           className="vendor-tabs"
-          style={{ marginBottom: availableCategories.length > 0 ? 10 : 20 }}
+          // Shown with the dishes: on their own they'd be pushed down by the notices.
+          style={{
+            display: loading ? "none" : undefined,
+            marginBottom: availableCategories.length > 0 ? 10 : 20,
+          }}
         >
           <button
             className={`vendor-tab ${activeVendor === "all" ? "active" : ""}`}

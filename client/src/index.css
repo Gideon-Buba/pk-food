@@ -1,6 +1,14 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face { font-family: 'Glacial Indifference'; font-weight: 400; src: url('https://fonts.cdnfonts.com/s/31913/GlacialIndifference-Regular.woff') format('woff'); }
+@font-face { font-family: 'Glacial Indifference'; font-weight: 700; src: url('https://fonts.cdnfonts.com/s/31913/GlacialIndifference-Bold.woff') format('woff'); }
+/* Served with the app, so text doesn't change shape while a font site responds. */
+@font-face { font-family: 'Montserrat'; font-weight: 100 900; font-display: swap; src: url('@fontsource-variable/montserrat/files/montserrat-latin-ext-wght-normal.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Montserrat'; font-weight: 100 900; font-display: swap; src: url('@fontsource-variable/montserrat/files/montserrat-latin-wght-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Cormorant Garamond'; font-weight: 300 700; font-display: swap; src: url('@fontsource-variable/cormorant-garamond/files/cormorant-garamond-latin-ext-wght-normal.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Cormorant Garamond'; font-weight: 300 700; font-display: swap; src: url('@fontsource-variable/cormorant-garamond/files/cormorant-garamond-latin-wght-normal.woff2') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
@@ -72,8 +80,8 @@ h1, h2, h3, h4, h5, h6 {
 }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; pointer-events: none; }
 .btn-primary { background: var(--primary); color: #fff; }
-.btn-primary:hover { background: var(--primary-dark); box-shadow: 0 4px 14px rgba(22,163,74,.35); transform: translateY(-1px); }
-.btn-primary:active { transform: translateY(0); }
+@media (hover: hover) { .btn-primary:hover { background: var(--primary-dark); box-shadow: 0 4px 14px rgba(22,163,74,.35); transform: translateY(-1px); } }
+.btn:active { transform: scale(.98); }
 .btn-secondary { background: var(--gray-100); color: var(--gray-700); }
 .btn-secondary:hover { background: var(--gray-200); }
 .btn-ghost { background: transparent; color: var(--gray-600); padding: 8px 12px; }
@@ -105,7 +113,7 @@ h1, h2, h3, h4, h5, h6 {
 /* ── Cards ── */
 .card { background: #fff; border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); border: 1px solid var(--gray-100); }
 .card-hover { transition: box-shadow var(--transition-slow), transform var(--transition-slow); }
-.card-hover:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
+@media (hover: hover) { .card-hover:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); } }
 
 /* ── Badges ── */
 .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: var(--radius-full); font-size: 11px; font-weight: 600; letter-spacing: 0.02em; }
@@ -142,6 +150,8 @@ h1, h2, h3, h4, h5, h6 {
 .divider { border: none; border-top: 1px solid var(--gray-100); }
 
 /* ── Food grid ── */
+.dish-card { box-shadow: 0 2px 12px rgba(0,0,0,.07); transition: box-shadow .2s ease, translate .2s ease; }
+@media (hover: hover) { .dish-card--available:hover { box-shadow: 0 8px 28px rgba(0,0,0,.13); translate: 0 -3px; } }
 .food-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px; }
 @media (max-width: 600px) { .food-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; } }
 @media (max-width: 360px) { .food-grid { grid-template-columns: 1fr; } }
@@ -303,6 +313,7 @@ h1, h2, h3, h4, h5, h6 {
   .nav-sub { display: none; }
   /* hide inline search on mobile — use the row below instead */
   .nav-search-wrap { display: none; }
+  .nav-actions { margin-left: auto; }
   /* show the dedicated mobile search row */
   .nav-search-mobile {
     display: block;
@@ -463,6 +474,13 @@ body.has-active-order-bar .cart-footer-sticky {
   .login-mobile-bg { display: block; }
 }
 
+/* Phones scroll the page itself, so the keyboard can push the box you're typing in into view. */
+.login-page { display: flex; min-height: 100dvh; }
+@media (min-width: 1024px) {
+  .login-page { height: 100dvh; overflow: hidden; }
+  .login-page > * { max-height: 100%; overflow-y: auto; }
+}
+
 /* Form glass card on mobile */
 .login-form-card {
   width: 100%;
@@ -576,4 +594,34 @@ body.has-active-order-bar .cart-footer-sticky {
 .shutter button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) {
   .menu-banner, .menu-banner__tint, .shutter, .is-closed .shutter { transition: none; }
+}
+
+/* ── Feels like an app: nothing zooms, bounces or slides about by itself ── */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* No double-tap zoom. Pinching still works for anyone who needs bigger text. */
+body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button, [role="button"], .bottom-nav { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+/* iPhones zoom in on any text box under 16px and never zoom back out. */
+@media (pointer: coarse), (max-width: 1023px) {
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: 16px !important; }
+}
+
+/* Small round buttons keep their size but are easier to hit. */
+.qty-btn, .btn-icon, .btn-icon-sm { position: relative; }
+.qty-btn::after, .btn-icon::after, .btn-icon-sm::after { content: ''; position: absolute; inset: -8px; }
+
+/* The page stays put behind an open sheet, and the sheet scrolls on its own. */
+html:has(.sheet-overlay) { overflow: hidden; }
+.sheet-overlay * { overscroll-behavior: contain; }
+
+@media (display-mode: standalone) {
+  html, body { overscroll-behavior-y: none; }
+}
+
+/* Leave room for the View Cart bar, so it never covers the last dish. */
+body:has(.cart-footer-sticky) .page-wrap { padding-bottom: 104px; }
+@media (max-width: 1023px) {
+  body:has(.cart-footer-sticky) .page-wrap { padding-bottom: calc(158px + env(safe-area-inset-bottom, 0px)); }
+  body.has-active-order-bar:has(.cart-footer-sticky) .page-wrap { padding-bottom: calc(202px + env(safe-area-inset-bottom, 0px)); }
 }

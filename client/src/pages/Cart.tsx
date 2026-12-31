@@ -17,7 +17,7 @@ export default function Cart() {
 
   if (items.length === 0) {
     return (
-      <div style={{ minHeight: '100vh', background: 'var(--gray-50)', display: 'flex', flexDirection: 'column' }}>
+      <div style={{ minHeight: '100dvh', background: 'var(--gray-50)', display: 'flex', flexDirection: 'column' }}>
         <header className="nav-header">
           <div className="nav-inner">
             <button className="btn btn-ghost btn-icon-sm" onClick={() => navigate('/menu')}>
@@ -45,7 +45,7 @@ export default function Cart() {
   const total = subtotal + deliveryFee + packagingFee;
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--gray-50)' }}>
+    <div style={{ minHeight: '100dvh', background: 'var(--gray-50)' }}>
       <header className="nav-header">
         <div className="nav-inner">
           <button className="btn btn-ghost btn-icon-sm" onClick={() => navigate('/menu')}>

@@ -759,7 +759,7 @@ export default function AdminDashboard() {
         <aside
           className={`admin-sidebar${sidebarOpen ? ' sidebar-open' : ''}`}
           style={{
-            position: 'fixed', top: 60, bottom: 0, left: 0, zIndex: 50,
+            position: 'fixed', top: 'calc(60px + env(safe-area-inset-top, 0px))', bottom: 0, left: 0, zIndex: 50,
             width: 220, flexShrink: 0, overflowY: 'auto',
             background: 'var(--primary-darker)',
           }}
@@ -1169,6 +1169,7 @@ export default function AdminDashboard() {
 
                 {editingItem && (
                   <div
+                    className="sheet-overlay"
                     style={{ position: 'fixed', inset: 0, zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, background: 'rgba(0,0,0,0.45)' }}
                     onClick={() => setEditingItem(null)}
                   >

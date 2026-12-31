@@ -44,7 +44,19 @@ export function nextOpening(
   };
 }
 
-let lastSettings: AppSettings | null = null;
+// The last known answer is kept on the device, so the menu opens in the right
+// state instead of jumping a moment later when the fresh one arrives.
+const SAVED = 'pk_food_settings';
+
+function readSaved(): AppSettings | null {
+  try {
+    return JSON.parse(localStorage.getItem(SAVED) ?? 'null') as AppSettings | null;
+  } catch {
+    return null;
+  }
+}
+
+let lastSettings: AppSettings | null = readSaved();
 
 /** Canteen settings, kept fresh so the app opens and closes by itself. Null until first loaded. */
 export function useSettings(): AppSettings | null {
@@ -57,6 +69,7 @@ export function useSettings(): AppSettings | null {
         .then(({ data }) => {
           lastSettings = data.data;
           setSettings(data.data);
+          localStorage.setItem(SAVED, JSON.stringify(data.data));
         })
         .catch(() => undefined);
     };
