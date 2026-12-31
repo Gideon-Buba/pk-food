@@ -14,7 +14,8 @@ import {
   ExternalLink,
   CheckCircle2,
 } from 'lucide-react';
-import { clearToken } from '../api/client';
+import { signOut } from '../lib/push';
+import { NotifySettings } from '../components/NotifySettings';
 import toast from 'react-hot-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -248,6 +249,8 @@ export default function Profile() {
               </div>
             </div>
 
+            <NotifySettings />
+
             {/* Telegram linking card — shown only to ADMIN and RUNNER */}
             {(user?.role === 'ADMIN' || user?.role === 'RUNNER') && (
               <div className="card" style={{ padding: 20, marginTop: 16 }}>
@@ -365,7 +368,7 @@ export default function Profile() {
                 user?.role === 'RUNNER'
                   ? { icon: <History size={16} color="var(--primary)" />, label: 'Delivery history', sub: "Today's completed deliveries", onClick: () => navigate('/runner-history') }
                   : { icon: <ClipboardList size={16} color="var(--primary)" />, label: 'My Orders', sub: 'View your order history', onClick: () => navigate('/orders') },
-                { icon: <LogOut size={16} color="var(--error)" />, label: 'Sign out', sub: 'Log out of your account', onClick: () => { clearToken(); navigate('/login'); }, danger: true },
+                { icon: <LogOut size={16} color="var(--error)" />, label: 'Sign out', sub: 'Log out of your account', onClick: () => { void signOut().then(() => navigate('/login')); }, danger: true },
               ].map((item, i, arr) => (
                 <button
                   key={item.label}

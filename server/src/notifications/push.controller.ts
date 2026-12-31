@@ -26,9 +26,22 @@ export class PushController {
 
   @Post('unsubscribe')
   async unsubscribe(
+    @CurrentUser() user: User,
     @Body() dto: UnsubscribeDto,
   ): Promise<{ data: null; message: string }> {
-    await this.push.unsubscribe(dto.endpoint);
+    await this.push.unsubscribe(user.id, dto.endpoint);
     return { data: null, message: 'Unsubscribed' };
+  }
+
+  /** Lets someone check that notifications really reach their own devices. */
+  @Post('test')
+  async test(@CurrentUser() user: User): Promise<{ data: { sent: number }; message: string }> {
+    const sent = await this.push.sendToUser(user.id, {
+      title: 'Notifications are working',
+      body: "This is how we'll tell you about your orders.",
+      url: '/',
+      tag: 'test',
+    });
+    return { data: { sent }, message: 'OK' };
   }
 }

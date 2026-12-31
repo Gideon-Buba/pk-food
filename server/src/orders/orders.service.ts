@@ -19,6 +19,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AppSettings, SettingsService } from '../settings/settings.service';
 import { startOfStoreDay } from '../settings/store-hours.util';
 import { FlutterwaveService, describeFlutterwaveError } from '../payments/flutterwave.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { applyDiscount } from '../menu/discount.util';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
@@ -52,6 +53,7 @@ export class OrdersService {
     private readonly prisma: PrismaService,
     private readonly settings: SettingsService,
     private readonly flutterwave: FlutterwaveService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async createOrder(user: User, dto: CreateOrderDto): Promise<Order> {
@@ -303,10 +305,10 @@ export class OrdersService {
       return tx.order.findUniqueOrThrow({ where: { id } });
     });
 
-    if (cancelling && updated.paid) {
-      return this.refundOrder(id);
-    }
-    return updated;
+    // Refund first, so the customer's message can say where their money is.
+    const result = cancelling && updated.paid ? await this.refundOrder(id) : updated;
+    void this.notifications.notifyOrderStatus(id, dto.status);
+    return result;
   }
 
   /**

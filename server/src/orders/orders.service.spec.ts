@@ -10,6 +10,7 @@ import { OrdersService } from './orders.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { FlutterwaveService } from '../payments/flutterwave.service';
 import { SettingsService } from '../settings/settings.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 // Build lightweight mock objects that match what the service code reads
 function mockMenuItem(overrides: Record<string, unknown> = {}) {
@@ -59,6 +60,7 @@ function mockUser(overrides: Record<string, unknown> = {}) {
 describe('OrdersService', () => {
   let service: OrdersService;
   const flutterwave = { refund: jest.fn().mockResolvedValue(undefined) };
+  const notifications = { notifyOrderStatus: jest.fn().mockResolvedValue(undefined) };
   let prisma: {
     $transaction: jest.Mock;
     order: Record<string, jest.Mock>;
@@ -101,6 +103,7 @@ describe('OrdersService', () => {
         { provide: PrismaService, useValue: prisma },
         { provide: FlutterwaveService, useValue: flutterwave },
         { provide: SettingsService, useValue: mockSettings },
+        { provide: NotificationsService, useValue: notifications },
       ],
     }).compile();
 
@@ -282,6 +285,7 @@ describe('OrdersService', () => {
         where: { id: 'order-1', status: OrderStatus.IN_TRANSIT },
         data: { status: OrderStatus.DELIVERED, deliveredAt: expect.any(Date) },
       });
+      expect(notifications.notifyOrderStatus).toHaveBeenCalledWith('order-1', OrderStatus.DELIVERED);
     });
 
     it('rejects a transition someone else already applied', async () => {
@@ -291,6 +295,7 @@ describe('OrdersService', () => {
       await expect(
         service.updateStatus('order-1', { status: OrderStatus.DELIVERED }, Role.RUNNER),
       ).rejects.toThrow(ConflictException);
+      expect(notifications.notifyOrderStatus).not.toHaveBeenCalled();
     });
 
     it("does not return stock when an admin cancels an order from an earlier day", async () => {
