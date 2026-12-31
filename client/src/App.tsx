@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useLayoutEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { jwtDecode } from 'jwt-decode';
 import { Toaster } from 'react-hot-toast';
 import Login from './pages/Login';
@@ -38,6 +38,12 @@ function AppContent() {
   const { pathname } = useLocation();
   const isAuth = AUTH_PATHS.some(p => pathname === p || pathname.startsWith(p + '?'));
   const navigate = useNavigate();
+  const navigationType = useNavigationType();
+
+  // A new screen starts at the top. Going back keeps your place.
+  useLayoutEffect(() => {
+    if (navigationType !== 'POP') window.scrollTo(0, 0);
+  }, [pathname, navigationType]);
 
   // Keeps this device's notifications tied to whoever just signed in.
   useEffect(() => {

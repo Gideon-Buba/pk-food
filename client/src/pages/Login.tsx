@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { jwtDecode } from 'jwt-decode';
 import { Eye, EyeOff, ArrowRight, FlaskConical, UserPlus, Mail } from 'lucide-react';
@@ -22,6 +22,15 @@ function roleHome(token: string): string {
   return '/menu';
 }
 
+// Focusing a box on load makes a phone's keyboard fight the first tap.
+const HAS_MOUSE = window.matchMedia('(hover: hover)').matches;
+// Fields that only show when creating an account. Truly hidden otherwise, or
+// phones mistake signing in for signing up and offer to make a new password.
+const registerOnly = (shown: boolean): CSSProperties => ({
+  display: 'grid', gridTemplateRows: shown ? '1fr' : '0fr', marginTop: shown ? undefined : 0,
+  visibility: shown ? 'visible' : 'hidden',
+  transition: 'grid-template-rows 0.25s ease, visibility 0.25s',
+});
 const IS_DEV = ['localhost', '127.0.0.1'].includes(window.location.hostname);
 
 const TEST_ACCOUNTS = [
@@ -144,7 +153,7 @@ export default function Login() {
   };
 
   return (
-    <div className="flex" style={{ height: '100dvh', overflow: 'hidden', background: '#0a1c14' }}>
+    <div className="login-page" style={{ background: '#0a1c14' }}>
 
       <style>{`
         @keyframes slideTextIn {
@@ -179,7 +188,7 @@ export default function Login() {
       {/* ── LEFT: Form panel (full-width on mobile, ~half on desktop) ── */}
       <div
         className="flex-1 flex flex-col justify-between lg:justify-center relative z-10 lg:bg-white"
-        style={{ padding: '48px 24px 36px', overflowY: 'auto', height: '100%' }}
+        style={{ padding: '48px 24px 36px' }}
       >
 
         {/* Mobile hero — above card, hidden on desktop */}
@@ -268,12 +277,12 @@ export default function Login() {
                   transition: 'left 0.22s cubic-bezier(0.4, 0, 0.2, 1)', zIndex: 0,
                 }} />
                 <button type="button" onClick={() => switchMode('login')}
-                  style={{ position: 'relative', zIndex: 1, transition: 'color 0.18s ease' }}
+                  style={{ position: 'relative', zIndex: 1, minHeight: 40, background: 'none', border: 'none', cursor: 'pointer', transition: 'color 0.18s ease' }}
                   className={`flex-1 py-2 text-sm rounded-md ${!isRegister ? 'text-foreground font-semibold' : 'text-muted-foreground font-medium'}`}>
                   Sign in
                 </button>
                 <button type="button" onClick={() => switchMode('register')}
-                  style={{ position: 'relative', zIndex: 1, transition: 'color 0.18s ease' }}
+                  style={{ position: 'relative', zIndex: 1, minHeight: 40, background: 'none', border: 'none', cursor: 'pointer', transition: 'color 0.18s ease' }}
                   className={`flex-1 py-2 text-sm rounded-md ${isRegister ? 'text-foreground font-semibold' : 'text-muted-foreground font-medium'}`}>
                   Create account
                 </button>
@@ -282,11 +291,11 @@ export default function Login() {
               <form onSubmit={handleSubmit} className="space-y-4">
 
                 {/* Full name — register only */}
-                <div style={{ display: 'grid', gridTemplateRows: isRegister ? '1fr' : '0fr', transition: 'grid-template-rows 0.25s ease' }}>
+                <div style={registerOnly(isRegister)}>
                   <div style={{ overflow: 'hidden' }}>
                     <div className="space-y-1.5 pb-0.5">
                       <Label htmlFor="name">Full name</Label>
-                      <Input id="name" type="text" placeholder="e.g. John Doe"
+                      <Input id="name" type="text" autoComplete="name" placeholder="e.g. John Doe"
                         value={name} onChange={e => setName(e.target.value)}
                         required={isRegister} tabIndex={isRegister ? 0 : -1} />
                     </div>
@@ -295,8 +304,8 @@ export default function Login() {
 
                 <div className="space-y-1.5">
                   <Label htmlFor="email">Work email</Label>
-                  <Input id="email" type="email" placeholder="you@example.com"
-                    value={email} onChange={e => setEmail(e.target.value)} required autoFocus />
+                  <Input id="email" type="email" autoComplete="username" placeholder="you@example.com"
+                    value={email} onChange={e => setEmail(e.target.value)} required autoFocus={HAS_MOUSE} />
                 </div>
 
                 <div className="space-y-1.5">
@@ -310,22 +319,25 @@ export default function Login() {
                   </div>
                   <div className="relative">
                     <Input id="password" type={showPw ? 'text' : 'password'}
+                      autoComplete={isRegister ? 'new-password' : 'current-password'}
                       placeholder={isRegister ? 'Min. 8 characters' : 'Your password'}
                       value={password} onChange={e => setPassword(e.target.value)}
-                      required minLength={isRegister ? 8 : undefined} className="pr-10" />
+                      required minLength={isRegister ? 8 : undefined} className="pr-11" />
                     <button type="button" onClick={() => setShowPw(v => !v)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors">
+                      aria-label={showPw ? 'Hide password' : 'Show password'}
+                      style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: 44, display: 'grid', placeItems: 'center', background: 'none', border: 'none', cursor: 'pointer' }}
+                      className="text-muted-foreground hover:text-foreground transition-colors">
                       {showPw ? <EyeOff size={15} /> : <Eye size={15} />}
                     </button>
                   </div>
                 </div>
 
                 {/* Confirm password — register only */}
-                <div style={{ display: 'grid', gridTemplateRows: isRegister ? '1fr' : '0fr', transition: 'grid-template-rows 0.25s ease' }}>
+                <div style={registerOnly(isRegister)}>
                   <div style={{ overflow: 'hidden' }}>
                     <div className="space-y-1.5 pb-0.5">
                       <Label htmlFor="confirm">Confirm password</Label>
-                      <Input id="confirm" type={showPw ? 'text' : 'password'} placeholder="Repeat password"
+                      <Input id="confirm" type={showPw ? 'text' : 'password'} autoComplete="new-password" placeholder="Repeat password"
                         value={confirm} onChange={e => setConfirm(e.target.value)}
                         required={isRegister} tabIndex={isRegister ? 0 : -1} />
                     </div>
@@ -333,7 +345,7 @@ export default function Login() {
                 </div>
 
                 {/* Phone — register only */}
-                <div style={{ display: 'grid', gridTemplateRows: isRegister ? '1fr' : '0fr', transition: 'grid-template-rows 0.25s ease' }}>
+                <div style={registerOnly(isRegister)}>
                   <div style={{ overflow: 'hidden' }}>
                     <div className="space-y-1.5 pb-0.5">
                       <Label htmlFor="phone">
@@ -343,7 +355,7 @@ export default function Login() {
                         <span className="inline-flex items-center px-3 rounded-l-md border border-r-0 border-input bg-muted text-sm text-muted-foreground select-none">
                           +234
                         </span>
-                        <Input id="phone" type="tel" placeholder="8012345678"
+                        <Input id="phone" type="tel" autoComplete="tel-national" placeholder="8012345678"
                           value={phone}
                           onChange={e => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
                           tabIndex={isRegister ? 0 : -1} className="rounded-l-none" maxLength={10} />

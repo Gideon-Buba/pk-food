@@ -126,7 +126,7 @@ export default function OrderDetailPanel({
   const deliveryLocation = `${order.floor}, ${order.officeNumber}`;
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 200, display: 'flex', justifyContent: 'flex-end', background: 'rgba(0,0,0,0.45)' }} onClick={onClose}>
+    <div className="sheet-overlay" style={{ position: 'fixed', inset: 0, zIndex: 200, display: 'flex', justifyContent: 'flex-end', background: 'rgba(0,0,0,0.45)' }} onClick={onClose}>
       <aside
         onClick={e => e.stopPropagation()}
         style={{ width: '100%', maxWidth: 520, height: '100%', background: '#fff', overflowY: 'auto', boxShadow: '-8px 0 30px rgba(0,0,0,0.15)', animation: 'fadeIn .15s ease' }}

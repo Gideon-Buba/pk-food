@@ -12,15 +12,16 @@
     <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <!-- Cormorant Garamond — elegant serif for headings (Cheque-style) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400&family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-    <!-- Glacial Indifference -->
-    <link href="https://fonts.cdnfonts.com/css/glacial-indifference-2" rel="stylesheet" />
+    <!-- The main text font. Fetched early, without holding up the first paint. -->
+    <link rel="preload" as="font" type="font/woff" crossorigin href="https://fonts.cdnfonts.com/s/31913/GlacialIndifference-Regular.woff" />
+    <link rel="preload" as="font" type="font/woff" crossorigin href="https://fonts.cdnfonts.com/s/31913/GlacialIndifference-Bold.woff" />
+    <style>
+      .opening { position: fixed; inset: 0; display: grid; place-items: center; background: #fff; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Shown while the app loads, which can take a moment on a slow connection. -->
+    <div id="root"><div class="opening"><img src="/icons/icon.svg" alt="" width="96" height="96" /></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

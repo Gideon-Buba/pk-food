@@ -89,7 +89,7 @@ export default function OrderConfirmation() {
 
   if (state === 'loading') {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--gray-50)' }}>
+      <div style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--gray-50)' }}>
         <div style={{ textAlign: 'center' }}>
           <span className="spinner spinner-primary" style={{ width: 32, height: 32, margin: '0 auto 16px' }} />
           <p style={{ color: 'var(--gray-500)', fontSize: 14 }}>Verifying your payment…</p>
@@ -100,7 +100,7 @@ export default function OrderConfirmation() {
 
   if (state === 'processing') {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--gray-50)', padding: 24 }}>
+      <div style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--gray-50)', padding: 24 }}>
         <div className="card fade-up" style={{ padding: 40, maxWidth: 420, width: '100%', textAlign: 'center' }}>
           <h2 style={{ fontSize: 22, fontWeight: 800, marginBottom: 8, letterSpacing: '-0.03em' }}>Payment processing</h2>
           <p style={{ color: 'var(--gray-500)', fontSize: 14, lineHeight: 1.6, marginBottom: 28 }}>
@@ -116,7 +116,7 @@ export default function OrderConfirmation() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--gray-50)', padding: 24 }}>
+    <div style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--gray-50)', padding: 24 }}>
       <div className="card fade-up" style={{ padding: 40, maxWidth: 420, width: '100%', textAlign: 'center' }}>
         {state === 'success' ? (
           <>

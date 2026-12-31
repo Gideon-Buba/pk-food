@@ -2,9 +2,11 @@ import { IsEnum, IsNotEmpty, IsOptional, IsString, Matches } from 'class-validat
 import { Floor } from '@prisma/client';
 
 export class UpdateProfileDto {
+  // Left out when only the delivery details are being saved; the name then stays as it is.
+  @IsOptional()
   @IsString()
   @IsNotEmpty()
-  name!: string;
+  name?: string;
 
   @IsOptional()
   @IsString()
