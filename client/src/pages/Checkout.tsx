@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, CreditCard, MapPin, Phone } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -6,10 +6,11 @@ import { api } from '../api/client';
 import { lineSavings, lineTotal, useCartStore } from '../store/cart';
 import { FLOORS } from '../constants/floors';
 import type { FloorValue } from '../constants/floors';
-import type { AppSettings, ApiResponse, Order } from '../types';
+import { nextOpening, useSettings } from '../lib/storeHours';
+import type { ApiResponse, Order } from '../types';
 import { PENDING_ORDER_KEY } from '../lib/pendingOrder';
 
-// Shown until /settings loads; the server always charges the live admin setting.
+// Shown until the settings load; the server always charges the live admin setting.
 const FALLBACK_DELIVERY_FEE = Number(import.meta.env.VITE_DELIVERY_FEE ?? 300);
 const FALLBACK_PACKAGING_FEE = Number(import.meta.env.VITE_PACKAGING_FEE ?? 50);
 
@@ -22,14 +23,10 @@ export default function Checkout() {
   const [officeNumber, setOfficeNumber] = useState('');
   const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(false);
-  const [packagingFeePerUnit, setPackagingFeePerUnit] = useState(FALLBACK_PACKAGING_FEE);
-  const [deliveryFee, setDeliveryFee] = useState(FALLBACK_DELIVERY_FEE);
-
-  useEffect(() => {
-    api.get<ApiResponse<AppSettings>>('/settings')
-      .then(({ data }) => { setPackagingFeePerUnit(data.data.packagingFee); setDeliveryFee(data.data.deliveryFeeCharged); })
-      .catch(() => undefined);
-  }, []);
+  const settings = useSettings();
+  const packagingFeePerUnit = settings?.packagingFee ?? FALLBACK_PACKAGING_FEE;
+  const deliveryFee = settings?.deliveryFeeCharged ?? FALLBACK_DELIVERY_FEE;
+  const closed = settings !== null && !settings.isOpen ? nextOpening(settings) : null;
 
   if (items.length === 0) { navigate('/cart'); return null; }
 
@@ -120,9 +117,9 @@ export default function Checkout() {
                   title="Enter a valid Nigerian phone number (e.g. 08012345678 or +2348012345678)" />
               </div>
 
-              <button type="submit" disabled={loading} className="btn btn-primary btn-lg btn-full" style={{ marginTop: 4 }}>
+              <button type="submit" disabled={loading || closed !== null} className="btn btn-primary btn-lg btn-full" style={{ marginTop: 4 }}>
                 {loading ? <span className="spinner" /> : <CreditCard size={17} />}
-                {loading ? 'Processing…' : `Pay ₦${total.toLocaleString()} with Flutterwave`}
+                {loading ? 'Processing…' : closed ? closed.opens : `Pay ₦${total.toLocaleString()} with Flutterwave`}
               </button>
             </form>
           </div>

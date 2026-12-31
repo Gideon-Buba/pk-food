@@ -1,25 +1,19 @@
-import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, Trash2, Plus, Minus, ShoppingCart } from 'lucide-react';
-import { api } from '../api/client';
 import { lineSavings, lineTotal, useCartStore } from '../store/cart';
-import type { AppSettings, ApiResponse } from '../types';
+import { nextOpening, useSettings } from '../lib/storeHours';
 
-// Shown until /settings loads; the server always charges the live admin setting.
+// Shown until the settings load; the server always charges the live admin setting.
 const FALLBACK_DELIVERY_FEE = Number(import.meta.env.VITE_DELIVERY_FEE ?? 300);
 const FALLBACK_PACKAGING_FEE = Number(import.meta.env.VITE_PACKAGING_FEE ?? 50);
 
 export default function Cart() {
   const navigate = useNavigate();
   const { items, updateQuantity, removeItem, clearCart, itemsTotal } = useCartStore();
-  const [packagingFeePerUnit, setPackagingFeePerUnit] = useState(FALLBACK_PACKAGING_FEE);
-  const [deliveryFee, setDeliveryFee] = useState(FALLBACK_DELIVERY_FEE);
-
-  useEffect(() => {
-    api.get<ApiResponse<AppSettings>>('/settings')
-      .then(({ data }) => { setPackagingFeePerUnit(data.data.packagingFee); setDeliveryFee(data.data.deliveryFeeCharged); })
-      .catch(() => undefined);
-  }, []);
+  const settings = useSettings();
+  const packagingFeePerUnit = settings?.packagingFee ?? FALLBACK_PACKAGING_FEE;
+  const deliveryFee = settings?.deliveryFeeCharged ?? FALLBACK_DELIVERY_FEE;
+  const closed = settings !== null && !settings.isOpen ? nextOpening(settings) : null;
 
   if (items.length === 0) {
     return (
@@ -138,9 +132,14 @@ export default function Cart() {
                 <span style={{ color: 'var(--primary)' }}>₦{total.toLocaleString()}</span>
               </div>
             </div>
-            <button className="btn btn-primary btn-lg btn-full" style={{ marginTop: 20 }} onClick={() => navigate('/checkout')}>
-              Proceed to checkout
+            <button className="btn btn-primary btn-lg btn-full" style={{ marginTop: 20 }} disabled={closed !== null} onClick={() => navigate('/checkout')}>
+              {closed ? closed.opens : 'Proceed to checkout'}
             </button>
+            {closed && (
+              <p style={{ fontSize: 13, color: 'var(--gray-600)', textAlign: 'center', marginTop: 10 }}>
+                We're closed right now. Your cart will still be here when we open.
+              </p>
+            )}
           </div>
         </div>
       </div>
