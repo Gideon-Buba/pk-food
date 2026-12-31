@@ -262,7 +262,7 @@ export class AuthService {
 
   async updateProfile(
     userId: string,
-    name: string,
+    name: string | undefined,
     phone?: string,
     floor?: Floor,
     officeNumber?: string,
